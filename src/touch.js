@@ -121,6 +121,7 @@
         <button data-k="k">Parking brake</button>
         <button data-k="x" data-shift>Arm spoilers</button>
         <button data-k="i">Big PFD (3D deck)</button>
+        <button data-tc="photo">📷 Photo</button>
         <button data-tc="invert">Stick: pull = nose up</button>
         <button data-tc="full">⛶ Full screen</button>
         <button data-tc="off">Touch controls off</button>
@@ -227,6 +228,7 @@
         case 'rev': press('r'); break;
         case 'invert': pref.invert = !pref.invert; keep(); break;
         case 'full': fullScreen(); break;
+        case 'photo': more.hidden = true; if (FG.photo) FG.photo.open(); break;
         case 'off': pref.mode = 'off'; keep(); more.hidden = true; apply(); break;
         default: break;
       }

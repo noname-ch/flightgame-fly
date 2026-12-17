@@ -247,7 +247,7 @@ try {
   await waitFor(() => !!document.getElementById('pilot-start'), 5000, 'the start screen again after leaving');
   await evaluate(() => { const el = document.getElementById('pilot-start'); el.querySelector('[data-wind=game]').click(); el.querySelector('[data-ps=no]').click(); });
 
-    step('fly it yourself (P): an A350 lined up at Zurich, TOGA spools the engines, the keys are the plane\'s, its 3D cockpit, a checkpoint goes back, the touch controls, Esc opens its menu, Q leaves');
+    step('fly it yourself (P): an A350 lined up at Zurich, TOGA spools the engines, the keys are the plane\'s, its 3D cockpit, a checkpoint goes back, the touch controls, photo mode, Esc opens its menu, Q leaves');
     await evaluate(() => {
       const r = G.airportRunways('ZRH')[0];
       const course = G.bearing({ lat: r[0], lon: r[1] }, { lat: r[2], lon: r[3] });
@@ -314,6 +314,39 @@ try {
           return out;
         });
         if (!tc.shown || tc.lever !== 0.86 || tc.flap !== 1 || !(tc.pitch > 0.9) || !tc.off) errors.push(`touch controls: ${JSON.stringify(tc)}`);
+      }
+      // photo mode (F9, the game's js/photo.js): the flight waits, the plane's keys do nothing, the cockpit is a camera,
+      // Esc only closes it (not also the flight's menu) and the flight goes on
+      {
+        const px = await evaluate(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const press = (k) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+          const s = FG.pilot.state, m = FG.view3d.map, P = FG.photo, ratio = m.getPixelRatio();
+          const now = () => ({ lat: s.lat, h: s.h, V: s.V, lever: s.lever, gear: s.gearDown, paused: s.paused, cam: FG.view3d.cam, fov: Math.round(m.getVerticalFieldOfView()) });
+          m.setPixelRatio(0.25); // (a software renderer draws it here)
+          P.noSave = true;
+          P.s.quality = 'game';
+          const before = now();
+          press('F9');
+          await wait(600);
+          const at = now();
+          const out = { open: P.active, before, hud: getComputedStyle(document.getElementById('pilot-hud')).display };
+          press('g'); press('1');
+          P.setCamera('cockpit');
+          await wait(1500);
+          const then = now();
+          out.deck = then.cam;
+          out.held = then.lat === at.lat && then.h === at.h && then.V === at.V && then.lever === at.lever && then.gear === at.gear && then.paused;
+          out.error = FG.view3d.photo.st.error;
+          press('Escape');
+          await wait(300);
+          m.setPixelRatio(ratio);
+          P.noSave = false;
+          return { ...out, closed: !P.active, menu: !!document.getElementById('pilot-menu'), after: now() };
+        });
+        const { before: b, after: a } = px;
+        if (!px.open || px.hud !== 'none' || !px.held || px.error || px.deck !== 'cockpit') errors.push(`photo mode while flying: ${JSON.stringify(px)}`);
+        if (!px.closed || px.menu || a.paused !== b.paused || a.cam !== b.cam || a.fov !== b.fov) errors.push(`photo mode while flying: not as it was afterwards: ${JSON.stringify(px)}`);
       }
       // Esc: the flight's own menu (the flight waits), Esc again resumes, Q from the menu leaves
       await key('Escape');

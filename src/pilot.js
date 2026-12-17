@@ -598,7 +598,8 @@
     }
     // Ctrl is the browser's, except for the thrust keys (Ctrl = fast thrust, see below)
     if (e.ctrlKey && k !== 'Control' && !THRUST_KEYS.includes(k)) return;
-    // the sound key, the F keys (bug report, dev tools) and Tab stay the browser's and the game's
+    if (FG.photo && FG.photo.active) { s.keys.clear(); return; } // (photo mode has the keys: the game's js/photo.js)
+    // the sound key, the F keys (bug report, dev tools, F9 photo mode) and Tab stay the browser's and the game's
     if (k === 'm' || /^F\d+$/.test(k) || k === 'Tab') return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -694,6 +695,12 @@
     if (on) window.addEventListener('blur', clearKeys); else window.removeEventListener('blur', clearKeys);
   }
   const clearKeys = () => s.keys.clear();
+  // Photo mode (F9, the game's js/photo.js): the flight waits, paused or not as it was afterwards.
+  function hold(on) {
+    if (on) { if (s.menu) showMenu(false); s.keys.clear(); s.heldPaused = s.paused; s.paused = true; }
+    else if (s.heldPaused != null) { s.paused = s.heldPaused; s.heldPaused = null; s.keys.clear(); }
+  }
+  const photo = () => { if (FG.photo) FG.photo.open(); };
   // The touch thrust lever (src/touch.js) sets the levers straight, 0 idle .. 1 TOGA (reverse is its own button, R).
   function setLever(v) {
     if (!s.active || s.crashed) return;
@@ -1920,7 +1927,7 @@
       hud = document.createElement('div');
       hud.id = 'pilot-hud';
       hud.innerHTML = `<canvas></canvas>
-        <div class="pl-bar"><button data-pl="ck-save" title="Save a checkpoint here (Z)">⚑ Checkpoint</button><button data-pl="ck-back" title="Back to the checkpoint (Backspace)">⟲ Retry</button><button data-pl="limiter" title="Protections and limits on / off (L)">🛡 Limiter on</button><button data-pl="cam" title="Camera (C)">🎥 Camera</button><button data-pl="help" title="Keys (H)">⌨ Keys</button><button data-pl="exit" title="Menu (Esc)">☰ Menu</button></div>`;
+        <div class="pl-bar"><button data-pl="ck-save" title="Save a checkpoint here (Z)">⚑ Checkpoint</button><button data-pl="ck-back" title="Back to the checkpoint (Backspace)">⟲ Retry</button><button data-pl="limiter" title="Protections and limits on / off (L)">🛡 Limiter on</button><button data-pl="cam" title="Camera (C)">🎥 Camera</button><button data-pl="photo" title="Photo mode (F9)">📷 Photo</button><button data-pl="help" title="Keys (H)">⌨ Keys</button><button data-pl="exit" title="Menu (Esc)">☰ Menu</button></div>`;
       document.body.appendChild(hud);
       cv = hud.querySelector('canvas');
       ctx = cv.getContext('2d');
@@ -1929,6 +1936,7 @@
         if (!b) return;
         if (b.dataset.pl === 'exit') showMenu(!s.menu);
         if (b.dataset.pl === 'help') s.help = !s.help;
+        if (b.dataset.pl === 'photo') photo();
         if (b.dataset.pl === 'limiter') toggleLimiter();
         if (b.dataset.pl === 'ck-save') saveCheckpoint();
         if (b.dataset.pl === 'ck-back') toCheckpoint();
@@ -1958,6 +1966,7 @@
     ['X  /  Shift+X', 'speed brakes · arm ground spoilers'],
     ['Space  B', 'wheel brakes (hold)    K: parking brake'],
     ['C  V  N', 'camera: next · chase · wing'],
+    ['F9', 'photo mode: the flight waits; own light, weather, camera and look'],
     ['U   J', 'autopilot on / off (any stick input also disconnects it) · APPR (ILS approach)'],
     ['O   Y', 'FCU panel (autopilot, on the glareshield) · MCDU (flight plan)'],
     ['I   drag', () => (pit3d() ? 'cockpit: big PFD and engine display on / off · drag to look round (double click: ahead)' : '(the Airbus 3D cockpits only)')],
@@ -2518,6 +2527,7 @@
         <button data-pm="ck-back"${s.ck ? '' : ' disabled'}>⟲ Back to the checkpoint${s.ck ? ` (${s.ck.where})` : ''} <kbd>Backspace</kbd></button>
         <button data-pm="ck-save"${s.crashed ? ' disabled' : ''}>⚑ Save a checkpoint here <kbd>Z</kbd></button>
         <button data-pm="restart">↺ Start this flight again <kbd>R</kbd></button>
+        <button data-pm="photo">📷 Photo mode <kbd>F9</kbd></button>
         <button data-pm="leave">✕ Leave the cockpit <kbd>Q</kbd></button>
         ${FG.touch ? `<button data-pm="touch">📱 Touch controls: ${FG.touch.on ? 'on' : 'off'}</button>` : ''}
       </div>
@@ -2530,6 +2540,7 @@
       if (e.target === el || (b && b.dataset.pm === 'resume')) showMenu(false);
       else if (b && b.dataset.pm === 'restart') restart();
       else if (b && b.dataset.pm === 'leave') stop();
+      else if (b && b.dataset.pm === 'photo') { showMenu(false); photo(); }
       else if (b && b.dataset.pm === 'ck-back') toCheckpoint();
       else if (b && b.dataset.pm === 'ck-save') { saveCheckpoint(); showMenu(false); }
       else if (b && b.dataset.pm === 'touch') { FG.touch.set(!FG.touch.on); b.textContent = `📱 Touch controls: ${FG.touch.on ? 'on' : 'off'}`; }
@@ -2659,7 +2670,7 @@
     get LOOK_DOWN() { return lookDownOf(); },
     panel,
     types: TYPES,
-    open: openDialog, start, stop, step, pose, fail, windowCharm,
+    open: openDialog, start, stop, step, pose, fail, windowCharm, hold,
     setLever, menu: (on) => showMenu(on == null ? !s.menu : on), // (the touch controls, src/touch.js)
     get specs() { return s.spec; }, get conf() { return s.conf; }, confs: () => CONF, detents: () => DETENTS, detentName, // (fail: a failure from the menu, by its key: FAILS)
     runwayEnds, ends: runwayEnds, bestEnd, defaultAirport, // (for the start screen, src/select.js, and test/ap-test.js)

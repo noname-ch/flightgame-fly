@@ -1816,7 +1816,7 @@ const clicks = []; // (the last clicks on controls: FG.cockpit3d.clicks, for the
 let clickCount = 0;
 const shown = () => !!pit && performance.now() - drawnAt < 1500 && !!FG.pilot && FG.pilot.active && FG.pilot.cam === 'cockpit' && has(FG.pilot.type); // (slow machines draw few frames)
 function pick(ev) {
-  if (!shown() || !FG.view3d || !FG.view3d.map) return null;
+  if (!shown() || !FG.view3d || !FG.view3d.map || (FG.photo && FG.photo.active)) return null; // (photo mode: nothing to click)
   const r = FG.view3d.map.getCanvas().getBoundingClientRect();
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);

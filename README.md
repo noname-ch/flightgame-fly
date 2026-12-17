@@ -139,6 +139,9 @@ you fly, the keyboard is the plane's (the game's keys come back when you leave):
   Take off at TOGA, then at about 1,500 ft "LVR CLB" asks for the levers back to CL; left at TOGA it overspeeds.
 - G gear (about 10 s to move), F / Shift+F flaps one notch down / up (0, 1, 1+F, 2, 3, FULL; about 7 s a notch),
   X speed brakes, Shift+X arms the ground spoilers, Space or B wheel brakes, K parking brake.
+- **F9** (or 📷 Photo, also in the Esc menu and under ⋯ on a phone) opens the photo mode: the flight waits while you pick
+  the time of day, clouds and weather, camera (also the cockpit), lens, look and quality; High and Ultra draw volume
+  clouds that light and shade the ground. Esc goes back to the flight as it was. It is the game's (`js/photo.js`, `js/photo3d.js`).
 - C cycles the cameras (chase, cockpit with a head-up display, wing, fly-by), V chase, N wing. P pauses, H lists the
   keys, Esc opens a menu (the flight waits): resume, start this flight again, or leave the cockpit.
 - The A350s have a 3D flight deck in the cockpit camera: the six screens show the PFD and navigation display, the engine

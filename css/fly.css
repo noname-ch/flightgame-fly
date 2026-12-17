@@ -3,7 +3,10 @@
 /* the game's own interface stays loaded (it runs the world) but out of sight */
 body.fly #topbar, body.fly #rail, body.fly #sidebar, body.fly #strip, body.fly #strip-tip, body.fly #menu,
 body.fly #market, body.fly #start-screen, body.fly #newspaper, body.fly #gameover, body.fly .leaflet-control-container { display: none !important; }
-body.fly .view3d-controls button:not(.fly):not(.sat) { display: none; }
+body.fly .view3d-controls button:not(.fly):not(.sat):not(.photo) { display: none; }
+/* photo mode (the game's js/photo.js): only the picture and its panel */
+body.photo-mode #pilot-hud, body.photo-mode #touch-ui, body.photo-mode #fly-badge, body.photo-mode #fcu, body.photo-mode #mcdu,
+body.photo-mode #fly-radio, body.photo-mode .fly-page { display: none !important; }
 body.fly #pilot-hud .pl-bar { top: 8px; right: 8px; flex-direction: column; }
 
 #fly-badge {
