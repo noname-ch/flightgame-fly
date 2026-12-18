@@ -38,6 +38,7 @@
     if (/^A3[348]/.test(type)) return 'a330';
     if (/^A3/.test(type)) return 'a320';
     if (/^B737/.test(type)) return 'b737';
+    if (sp.fighter) return 'b737'; // (a fighter's cockpit: the smallest jet's we have)
     if (/^B747/.test(type) || sp.engine === 'sst') return 'b747';
     if (/^B77|^B78/.test(type)) return 'b777'; // (the 787's inside: the 777's recordings, the nearest we have)
     if (sp.engine === 'prop') return 'dash8';
@@ -64,6 +65,7 @@
     if (!sp) return 'airbus';
     if (/Airbus/.test(sp.maker || '')) return 'airbus';
     if (/Boeing/.test(sp.maker || '')) return 'boeing';
+    if (sp.fighter) return 'boeing'; // (the F-15 is Boeing's now: its voice warnings)
     if (sp.engine === 'sst') return 'concorde';
     if (sp.law === 'classic') return 'classic';
     return 'regional';

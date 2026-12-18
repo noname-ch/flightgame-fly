@@ -1,6 +1,6 @@
-// Fly it yourself: an aircraft flown by hand in the 3D view (P, or ✈ Fly among the 3D view's buttons). Twenty-one types
+// Fly it yourself: an aircraft flown by hand in the 3D view (P, or ✈ Fly among the 3D view's buttons). Twenty-two types
 // (TYPES), each flying in its own way: Airbus fly-by-wire, conventional (Boeing, Bombardier, Concorde, turboprops) or classic
-// (DC-3, Ju 52); jets, Concorde's reheat, turboprops and pistons; their own flaps, weights and limits.
+// (DC-3, Ju 52) and a fighter (F-15C); jets, Concorde's reheat and the F-15's afterburners, turboprops and pistons; their own flaps, weights and limits.
 // The A350's physics are a point-mass model with Airbus-like fly-by-wire (normal law): the stick asks for a pitch rate and
 // holds the flight path when let go, the roll keys ask for a roll rate and the bank stays where it is left (no limit: the g a steep turn takes is what counts),
 // the angle of attack is limited so the wing never stalls (alpha protection, alpha floor gives TOGA). The engines spool
@@ -186,6 +186,23 @@
       crashFpm: 900, tipBank: 7, tyreKt: 250, gauge: 'N1 %', lawName: 'AFCS OFF', detents: ['IDLE', 'CLB', 'MAX DRY', 'REHEAT'],
       conf: [{ name: '—', flap: 0, cl0: 0, clmax: 1.15, cd: 0, vfe: 999 }], toConf: 0,
       blurb: 'No flaps: the delta wing lifts at a high angle, nose high and draggy on the approach. It never stalls with a break: past 20° the drag grows until it sinks like a brick. Reheat for take-off and through Mach 1, then Mach 2.' },
+    // The F-15C Eagle: a fighter. Two F100-PW-220s, 65 kN dry and 106 kN each with the afterburner (the 'sst'
+    // engine's reheat at the top detent: thrust holds up with speed), more thrust than weight at take-off; a small
+    // low-aspect wing (high induced drag, lift slope low), all-moving tailplanes (CAS: conventional, very quick in pitch and
+    // roll, light), built for 9 g; the transonic drag rise and little more past it (wave), Mach 2.5 up high, 800 kt
+    // down low. No reversers or spoilers, a speed brake on its back; its engines are in the fuselage (bodyEngines).
+    'F-15C': { name: 'McDonnell Douglas F-15C Eagle', maker: 'McDonnell Douglas', fighter: true, bodyEngines: true, law: 'conventional', engine: 'sst',
+      engines: 2, idle: 20, spool: 1.8, rev: 0, reheat: 1.63, athr: false, speedBrake: true, groundSpoilers: false, gear: 'retract',
+      toMass: 20200, landMass: 16500, S: 56.5, thrust: 65000, wheelbase: 5.42, tail: 16,
+      vmo: 800, mmo: 2.5, vle: 250, clbKt: 350, crzM: 0.9, vr: 140, finalKt: 145, finalNm: 5, finalConf: 1,
+      clBase: 0.05, clA: 0.06, cd0: 0.021, k: 0.13, mdd: 0.88, wave: { peak: 0.024, at: 1.12, width: 0.22, tail: 0.016 },
+      pitchRate: 18, roll: 200, aTau: 0.15, inertia: 0.22, shaker: false, gLimit: 9,
+      crashFpm: 1000, tipBank: 16, tyreKt: 220, gauge: 'RPM %', lawName: 'CAS ON', detents: ['IDLE', 'CRUISE', 'MIL', 'MAX AB'],
+      conf: [
+        { name: 'UP', flap: 0, cl0: 0, clmax: 1.30, cd: 0, vfe: 999 },
+        { name: 'DN', flap: 30, cl0: 0.22, clmax: 1.55, cd: 0.03, vfe: 250 },
+      ], toConf: 1,
+      blurb: 'A fighter: twice as much thrust as an airliner for its weight, the afterburner at the top detent, 9 g, a roll in under two seconds. Mach 2.5 up high. No reversers: brake, or use the whole runway.' },
     'Q400': { name: 'Dash 8-400', maker: 'De Havilland Canada', law: 'conventional', engine: 'prop', engines: 2, idle: 8, rev: 0.5, athr: false,
       speedBrake: false, groundSpoilers: true, gear: 'retract', toMass: 29000, landMass: 27000, S: 63.1, power: 3780000, thrust: 55000, altExp: 0.7,
       wheelbase: 13.9, tail: 8, vmo: 286, mmo: 0.6, vle: 200, clbKt: 220, crzM: 0.6, vr: 120, finalKt: 130, finalNm: 8, finalConf: 3,
@@ -294,6 +311,8 @@
   }
   // Drag rise near and past Mach 1. Concorde: the hump through the sound barrier, little left at Mach 2.
   function waveDrag(sp, M) {
+    // (a fighter's own: the rise through Mach 1 peaking at wave.at, wave.tail left past it)
+    if (sp.wave) { const w = sp.wave; return M < sp.mdd ? 0 : (M < w.at ? w.peak * ((M - sp.mdd) / (w.at - sp.mdd)) ** 2 : w.tail + (w.peak - w.tail) * Math.exp(-(((M - w.at) / w.width) ** 2))); }
     if (sp.engine === 'sst') return M < 0.85 ? 0 : 0.018 * Math.exp(-(((M - 1.15) / 0.25) ** 2)) + 0.006 * clamp((M - 0.95) / 0.2, 0, 1);
     return M > sp.mdd ? 12 * Math.pow(M - sp.mdd, 2) : 0;
   }
@@ -1238,7 +1257,7 @@
   // (it yaws towards it, loses speed) and pushes it up (the bank comes off).
   function pods() {
     const sp = s.spec, n = sp.engines;
-    if (s.type === 'GLOBAL7500' || sp.engine === 'prop') return []; // (engines on the tail; high wings: the props clear)
+    if (s.type === 'GLOBAL7500' || sp.engine === 'prop' || sp.bodyEngines) return []; // (engines on the tail or in the fuselage; high wings: the props clear)
     const extra = sp.engine === 'piston' ? 4 : sp.engine === 'sst' ? 4 : 3;
     if (n === 2) return [{ i: 0, side: -1, f: 0.34, bank: sp.tipBank + extra }, { i: 1, side: 1, f: 0.34, bank: sp.tipBank + extra }];
     if (n === 3) return [{ i: 0, side: -1, f: 0.3, bank: sp.tipBank + extra }, { i: 2, side: 1, f: 0.3, bank: sp.tipBank + extra }];
@@ -2016,7 +2035,7 @@
     const look = (FG.view3d && FG.view3d.look) || { yaw: 0, pitch: 0 };
     if (s.cam === 'cockpit' && !deck) {
       headUp(W, H);
-      drawWindowCharm(W, H);
+      if (!s.spec.fighter) drawWindowCharm(W, H); // (nothing hangs in a fighter's canopy)
     }
     else if (deck && hudDeck() && Math.abs(look.yaw) < 4 && Math.abs(look.pitch) < 4) {
       // the head-up display only in its combiner glass in front of the captain (the A350's and A380's: the A320s,

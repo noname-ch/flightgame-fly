@@ -32,8 +32,9 @@
     ['Boeing', 'Boeing'],
     ['props', 'Propellers'],
     ['other', 'Concorde & business'],
+    ['military', 'Military'],
   ];
-  const groupOf = (t) => (t.engine === 'prop' || t.engine === 'piston' ? 'props' : t.maker === 'Airbus' || t.maker === 'Boeing' ? t.maker : 'other');
+  const groupOf = (t) => (t.fighter ? 'military' : t.engine === 'prop' || t.engine === 'piston' ? 'props' : t.maker === 'Airbus' || t.maker === 'Boeing' ? t.maker : 'other');
   const has3d = (k) => !!(FG.cockpit3d && FG.cockpit3d.has(k));
   const hasFmgc = (t) => t.law !== 'classic';
   // (the airline types have a picture in models/hangar; the others, as the Global 7500, are rendered here)
@@ -175,7 +176,7 @@
       $('#fs-gallery').innerHTML = list.map(([k, t]) => `<button class="fs-plane${k === pick.type ? ' on' : ''}" data-type="${esc(k)}" title="${esc(t.blurb || '')}">
           <img src="${esc(picture(k, pick.livery))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
           <b>${esc(t.name)}</b>
-          <span>${t.engines} × ${t.engine === 'piston' ? 'piston' : t.engine === 'prop' ? 'turboprop' : t.engine === 'sst' ? 'reheat' : 'jet'}${t.law === 'airbus' ? ' · fly-by-wire' : ''}</span>
+          <span>${t.engines} × ${t.engine === 'piston' ? 'piston' : t.engine === 'prop' ? 'turboprop' : t.fighter ? 'afterburning jet' : t.engine === 'sst' ? 'reheat' : 'jet'}${t.law === 'airbus' ? ' · fly-by-wire' : ''}</span>
           <i>${hasFmgc(t) ? '<em>autopilot</em>' : ''}${has3d(k) ? '<em>3D cockpit</em>' : ''}</i>
         </button>`).join('') || '<p class="fs-muted">No aircraft match.</p>';
       el.querySelectorAll('[data-fs-group]').forEach((b) => b.classList.toggle('on', b.dataset.fsGroup === pick.group));

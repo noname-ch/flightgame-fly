@@ -29,8 +29,8 @@ To send the game's ✈ Fly button to a local copy, run this once in the game's p
 
 It opens by itself, and again when you leave a flight. Pick:
 
-- **Aircraft** from a gallery of all twenty-one, pictured in the livery you chose. Filter by Airbus, Boeing, Propellers,
-  or Concorde & business, or search. Each card says how many engines it has, whether it is fly-by-wire, whether the
+- **Aircraft** from a gallery of all twenty-two, pictured in the livery you chose. Filter by Airbus, Boeing, Propellers,
+  Concorde & business or Military, or search. Each card says how many engines it has, whether it is fly-by-wire, whether the
   autopilot works in it, and whether it has a 3D cockpit (the A350s).
 - **Airport**: type a code, city or name (suggestions as you type), or click one on the small map. Its runways are
   listed with their length and the wind on them (headwind, tailwind, crosswind); the one into the wind is picked,
@@ -72,7 +72,12 @@ On a touch screen the flight gets touch controls by themselves (src/touch.js); t
 
 ## Flying by hand
 
-Twenty-one aircraft, each flying in its own way:
+Twenty-two aircraft, each flying in its own way:
+- **F-15C Eagle**: a fighter, in its own US Air Force paint (not a livery). Conventional controls, but very quick:
+  it rolls about 150° in the first second and pulls 9 g (past 1.3 × that a wing tip tears off). More thrust than
+  weight on the afterburner (the top detent, MAX AB, flames out of both nozzles): 140 kt in about ten seconds, a climb of
+  20,000 ft/min, through Mach 1 and on towards Mach 2.5 up high. No reversers and no spoilers: brakes and the
+  speed brake. The cockpit view is the head-up display.
 - **A350-900, A350-1000, A320, A330-200, A330-300, A330-900neo, A340-300, A340-600, A380-800, Global 7500**: fly-by-wire with full
   protections (below; the Global's is Bombardier's "normal mode"). The A320 is light and nimble, the A350-1000
   heavy, with a tail that strikes at under 10°. The short A330-200 climbs better than the -300 and clears its tail
