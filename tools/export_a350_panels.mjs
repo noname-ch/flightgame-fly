@@ -26,7 +26,7 @@ async function make() {
   const AW = 4096, plates = [], decks = {}, all = [], verts = [];
   const cut = []; // (pictures to pack: { w, h, draw(base, glow, x, y), at(x, y) })
   for (const n of [2, 4]) {
-    const pit = buildA350(n, new THREE.BufferGeometry());
+    const pit = buildA350(n, null);
     pit.root.updateMatrixWorld(true);
     decks[n] = [];
     for (const q of pit.plates) {

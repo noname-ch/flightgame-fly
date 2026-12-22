@@ -457,7 +457,7 @@
       hideId: opts.plane ? opts.plane.id : null, mass: sp.toMass, prevAgl: null, ghReal: null, ghAt: 0,
       gref: null, aCmd: null, qCmd: 0, aTrim: null, deep: false, limiter: s.limiterPref !== false, p: 0, stalled: false, stallAmt: 0, buffet: 0, qB: 0, wingSt: [false, false], wingAmt: [0, 0], wingRoll: 0, rig: (Math.random() - 0.5) * (sp.law === 'classic' ? 1.2 : 0.6), athr: sp.athr, spdSel: null, athrN1: null, iasPrev: null, iasAcc: 0, menu: false, lvrClb: false, sway: { p: 0, pv: 0, r: 0, rv: 0 }, vPrev: null, wind: null, track: null, gsMs: null,
       dmg: noDamage(), pieces: [], tumble: null, wreck: null, gone: false, flut: 0, overT: 0, dmgRoll: 0, ailAuth: 1,
-      belly: false, burnAt: null, fire: null, scrape: 0,
+      belly: false, burnAt: null, fire: null, scrape: 0, dive: false, rough: 0,
     });
     s.msgs = [];
     if (G.blasts) for (let i = G.blasts.length - 1; i >= 0; i--) if (G.blasts[i].id === 'fly') G.blasts.splice(i, 1); // (the last crash's fires)
@@ -587,7 +587,7 @@
     Object.assign(s, structuredClone(s.ck.state));
     if (FG.fmgc && s.ck.fm) FG.fmgc.restore(s.ck.fm);
     if (FG.systems && s.ck.sys) FG.systems.restore(s.ck.sys);
-    Object.assign(s, { crashed: null, touch: null, stick: 0, roll: 0, rud: 0, paused: true, help: false });
+    Object.assign(s, { crashed: null, touch: null, stick: 0, roll: 0, rud: 0, paused: true, help: false, dive: false, rough: 0 });
     if (G.blasts) for (let i = G.blasts.length - 1; i >= 0; i--) if (G.blasts[i].id === 'fly') G.blasts.splice(i, 1);
     if (G.debris) G.debris = G.debris.filter((b) => b.id !== 'fly');
     s.keys.clear(); s.msgs = []; lastV = null; s.trend = null;
@@ -686,6 +686,7 @@
       case 'j': if (FG.fmgc) FG.fmgc.press('APPR'); break;
       case 'o': if (FG.fmgc) FG.fmgc.fcuToggle(); break;
       case 'y': if (FG.fmgc) FG.fmgc.mcduToggle(); break;
+      case '8': if (s.cam === 'cockpit' && FG.cockpit3d && FG.cockpit3d.windows && FG.cockpit3d.windows()) FG.cockpit3d.tabletKey(); break; // (the A350's tablet: src/tablet.js)
       default: if (FG.systems) FG.systems.key(k, e); // (0: the overhead panel, src/systems.js)
     }
   }
@@ -735,7 +736,14 @@
     // the touch controls on a phone (src/touch.js): a stick or the phone's tilt, analogue, on top of the keys
     const tc = FG.touch && FG.touch.on ? FG.touch.input() : null;
     if (tc) { pitch = clamp(pitch + tc.pitch, -1, 1); roll = clamp(roll + tc.roll, -1, 1); rud = clamp(rud + tc.rud, -1, 1); }
-    if (FG.fmgc) FG.fmgc.pilotInput(pitch, roll);
+    // (events from the tablet: a nose dive nobody can stop, rough air)
+    if (s.dive && !s.onGround) { pitch = s.gamma < -45 * DEG ? 0 : -0.6; roll = 0; }
+    if (s.rough > 0) {
+      s.rough -= dt;
+      const t = performance.now() / 1000, k = Math.min(1, s.rough / 4);
+      if (!s.onGround) { pitch = clamp(pitch + k * (0.35 * Math.sin(t * 2.3) + 0.3 * Math.sin(t * 5.1 + 1)), -1, 1); roll = clamp(roll + k * (0.5 * Math.sin(t * 1.7 + 2) + 0.45 * Math.sin(t * 4.3)), -1, 1); }
+    }
+    if (FG.fmgc && !(s.rough > 0) && !s.dive) FG.fmgc.pilotInput(pitch, roll);
     s.stick = ease(s.stick, pitch, 0.35);
     s.roll = ease(s.roll, roll, 0.25);
     s.rud = ease(s.rud, rud, 0.3);
@@ -1651,9 +1659,9 @@
   }
   // the game's crash blasts (js/view3d.js updateBlasts), in real time: a fireball, or a fire burning on (pool)
   // (v: m/s east, north the fire is carried along with)
-  function blast(scale, kind, secs, v) {
+  function blast(scale, kind, secs, v, alt) {
     if (!G.blasts) return;
-    G.blasts.push({ id: 'fly', lat: s.lat, lon: s.lon, altM: s.groundH, real: true, scale, kind, secs, v });
+    G.blasts.push({ id: 'fly', lat: s.lat, lon: s.lon, altM: alt ?? s.groundH, real: true, scale, kind, secs, v });
     if (G.blasts.length > 10) G.blasts.shift();
   }
   function startFire() {
@@ -1881,6 +1889,7 @@
       inputs(dtAll);
       let left = Math.min(dtAll, 0.25);
       while (left > 1e-6) { const dt = Math.min(0.02, left); if (FG.fmgc) FG.fmgc.control(dt); physics(dt); left -= dt; if (s.crashed) break; }
+      if (s.rough > 0) s.buffet = Math.max(s.buffet, s.onGround ? 0 : 0.7 * Math.min(1, s.rough / 4));
     }
     if (FG.systems) FG.systems.step(dtAll);
     s.warn = s.crashed ? [] : warnings(); // (src/cocksnd.js sounds them)
@@ -2578,6 +2587,72 @@
         : breakOff('wing', -1, why, s.onGround);
     if (!done) say('That is broken already', 'info', 2000);
   }
+  // What the tablet's Events app can start (src/tablet.js; the Rust app has the same, src/pilot.rs EVENTS): its key,
+  // what it is, a line about it; the last list are the ones that end the flight.
+  const EVENTS = [
+    ['Engines', [['fire0', 'Engine 1 fire', 'Shut it down, FIRE button, agent'], ['fireN', 'Last engine fire', 'Shut it down, FIRE button, agent'], ['fail0', 'Engine 1 fails', 'It flames out for good'], ['failN', 'Last engine fails', 'It flames out for good'], ['failAll', 'All engines out', 'A glider from here on'], ['birds', 'Bird strike', 'One or two engines gone'], ['apuFire', 'APU fire', 'In the tail']]],
+    ['Systems', [['elec', 'Electrics trip', 'The generators drop out'], ['hyd', 'Hydraulics lost', 'The engine pumps stop'], ['press', 'Cabin pressure lost', 'Masks on, go down'], ['rough', 'Rough air', 'A minute of hard bumps']]],
+    ['Structure', [['tipL', 'Left wing tip', 'Breaks off'], ['tipR', 'Right wing tip', 'Breaks off'], ['jam', 'Elevator jams', 'Pitch with trim and thrust'], ['elev', 'Elevators', 'Both break off'], ['rud', 'Rudder', 'Breaks off']]],
+    ['Crash', [['dive', 'Nose dive', 'Straight down, no way out'], ['wingL', 'Left wing breaks', 'It rolls over and falls'], ['wings', 'Both wings break', 'Nothing holds it up'], ['explode', 'Fuel tank explodes', 'A fireball'], ['gear', 'Gear collapses', 'Only on the ground']]],
+  ];
+  function event(k) {
+    const S = FG.systems && FG.systems.ready && FG.systems.ready() ? FG.systems.S : null, set = S ? FG.systems.set : () => {}, last = (s.spec ? s.spec.engines : 2) - 1;
+    if (!s.active || (s.crashed && k !== 'repair')) return false;
+    const off = (o, name) => { for (const i of Object.keys(o)) if (o[i]) set(name, 0, Number(i)); };
+    switch (k) {
+      case 'fire0': set('fail', 'fire', 0); break;
+      case 'fireN': set('fail', 'fire', last); break;
+      case 'fail0': set('fail', 'fail', 0); break;
+      case 'failN': set('fail', 'fail', last); break;
+      case 'failAll': for (let i = 0; i <= last; i++) set('fail', 'fail', i); break;
+      case 'apuFire': set('fail', 'apuFire'); break;
+      case 'birds': {
+        const one = Math.random() < 0.5 ? 0 : last, both = Math.random() < 0.4;
+        for (let i = 0; i <= last; i++) if (both || i === one) set('fail', 'fail', i);
+        s.rough = Math.max(s.rough || 0, 1.5); if (FG.cocksnd && FG.cocksnd.thump) FG.cocksnd.thump();
+        say(both ? 'BIRD STRIKE: a flock went through the engines' : `BIRD STRIKE: engine ${one + 1} swallowed a bird`, 'red', 6000); break;
+      }
+      case 'elec': if (S) { off(S.elec.gen, 'gen'); if (S.elec.apuGen) set('apuGen', 0); } say('The generators tripped: batteries and RAT', 'red', 5000); break;
+      case 'hyd': if (S) { off(S.hyd.engPump, 'engPump'); for (const p of Object.keys(S.hyd.edp || {})) if (S.hyd.edp[p]) set('edp', p); if (S.hyd.yElec) set('yElec', 0); if (S.hyd.bElec) set('bElec', 0); for (const p of Object.keys(S.hyd.elecP || {})) if (S.hyd.elecP[p]) set('elecPump', p); } say('The hydraulic pumps stopped', 'red', 5000); break;
+      case 'press': if (S) S.air.hole = 1; if (FG.cocksnd && FG.cocksnd.thump) FG.cocksnd.thump(); say(s.h > 3600 ? 'A window burst: the cabin loses its pressure' : 'A window burst: no harm this low', 'red', 5000); break;
+      case 'rough': s.rough = 60; say('Rough air: seat belts', 'amber', 4000); if (S && !S.signs.belts) set('belts', 1); break;
+      case 'dive':
+        if (s.onGround) { say('It has to be in the air for that', 'info', 2500); return false; }
+        if (FG.fmgc && FG.fmgc.disconnect) FG.fmgc.disconnect('damage');
+        s.limiter = false; s.aCmd = null; s.aTrim = null; s.gref = null; s.afloor = false; s.lever = 1; s.dive = true; limiterButton();
+        say('NOSE DIVE: the controls are stuck forward', 'red', 7000); speak('master warning'); break;
+      case 'wings':
+        if (s.onGround) { crash('Both wings broke off', { slide: true, dig: true }); break; }
+        breakOff('wing', -1, null); breakOff('wing', 1, 'Both wings broke off'); break;
+      case 'explode':
+        if (s.onGround) { crash('The fuel tanks exploded', { slide: true, dig: true }); break; }
+        blast(clamp(Math.sqrt(s.mass / 70000), 0.5, 2.2), null, null, [s.V * Math.cos(s.gamma) * Math.sin(s.psi * DEG), s.V * Math.cos(s.gamma) * Math.cos(s.psi * DEG)], s.h);
+        breakOff('wing', -1, null); breakOff('wing', 1, null); breakOff('elev', 0, null); breakOff('rud', 0, null); startTumble('The fuel tanks exploded');
+        if (FG.view3d && FG.view3d.pilotCam) FG.view3d.pilotCam(s.cam = 'chase'); break;
+      case 'gear': if (!s.onGround) { say('The gear can only collapse on the ground', 'info', 2500); return false; } crash('The landing gear collapsed', { slide: true, vz: -1 }); break;
+      case 'repair': return repair();
+      default: fail(k);
+    }
+    return true;
+  }
+  // Everything whole again, in the air where it is; after a crash the flight starts again.
+  function repair() {
+    if (s.crashed) { restart(); return true; }
+    const S = FG.systems && FG.systems.ready && FG.systems.ready() ? FG.systems.S : null, set = S ? FG.systems.set : null;
+    Object.assign(s, { dmg: noDamage(), tumble: null, dive: false, rough: 0, limiter: s.limiterPref !== false, aCmd: null, aTrim: null, gref: null, overT: 0, flut: 0, stalled: false });
+    if (Math.abs(s.phi) > 60) s.phi = 0;
+    s.gamma = clamp(s.gamma, -20 * DEG, 20 * DEG); s.theta = clamp(s.theta, -20, 20);
+    if (S) {
+      for (const e of S.eng) Object.assign(e, { fire: false, fireT: 0, firePb: false, agents: [0, 0], agentT: null, failed: false, master: 1, run: 1, start: 0 });
+      Object.assign(S.apu, { fire: false, fireT: 0, firePb: false, agent: 0 }); S.air.hole = 0;
+      const on = (o, name) => { for (const i of Object.keys(o || {})) if (!o[i]) set(name, 1, Number(i)); };
+      on(S.elec.gen, 'gen'); on(S.hyd.engPump, 'engPump'); for (const p of Object.keys(S.hyd.edp || {})) if (!S.hyd.edp[p]) set('edp', p);
+      if (!S.elec.apuGen) set('apuGen', 1); set('masterWarn'); set('masterCaut');
+      s.n1 = s.n1.map((n) => Math.max(n, 40));
+    }
+    limiterButton(); say('Everything is repaired', 'info', 3000);
+    return true;
+  }
   function openDialog(opts0 = {}) {
     if (s.active) return;
     if (FG.flySelect) { FG.flySelect.open(opts0); return; } // (the start screen: src/select.js)
@@ -2689,7 +2764,7 @@
     get LOOK_DOWN() { return lookDownOf(); },
     panel,
     types: TYPES,
-    open: openDialog, start, stop, step, pose, fail, windowCharm, hold,
+    open: openDialog, start, stop, step, pose, fail, event, EVENTS, restart: () => restart(), windowCharm, hold,
     setLever, menu: (on) => showMenu(on == null ? !s.menu : on), // (the touch controls, src/touch.js)
     get specs() { return s.spec; }, get conf() { return s.conf; }, confs: () => CONF, detents: () => DETENTS, detentName, // (fail: a failure from the menu, by its key: FAILS)
     runwayEnds, ends: runwayEnds, bestEnd, defaultAirport, // (for the start screen, src/select.js, and test/ap-test.js)

@@ -420,13 +420,30 @@ function control(it, plate, find) {
   };
   return c;
 }
-function paint(plate, cs, b, g, k, W, H) {
+// A plate's bare face: its edges catch the light, and each button stands in its own shadow.
+const RAISED = { pb: 1, rp: 1, key: 0.7, fire: 1.5, sel: 1, dim: 1, tog: 0.6, roll: 0.8, win: 0.5, bezel: 0.7 };
+function ground(plate, cs, k, W, H) {
+  const cv = canvas(W, H), b = cv.getContext('2d');
+  b.fillStyle = '#fff'; b.fillRect(0, 0, W, H); // (the strip under the picture stays white: what is only coloured)
+  b.setTransform(k, 0, 0, k, 0, 0); b.fillStyle = FACE[plate.surf]; b.fillRect(0, 0, plate.w, plate.h);
+  if (plate.bare || k < 1) return cv;
+  b.save(); b.beginPath(); b.rect(0, 0, plate.w, plate.h); b.clip();
+  for (const c of cs) {
+    const h = RAISED[c.k]; if (!h) continue;
+    const round = ['sel', 'dim', 'tog'].includes(c.k), w = round ? Math.min(c.w, c.h) : c.w, t = round ? w : c.h;
+    b.shadowColor = 'rgba(0,0,0,.62)'; b.shadowBlur = 4.2 * h * k; b.shadowOffsetY = 1.3 * h * k; b.fillStyle = '#20242a';
+    b.beginPath(); if (round) b.arc(c.x, c.y, w * (c.k === 'tog' ? 0.28 : 0.42), 0, 7); else b.roundRect(c.x - w / 2 + 0.4, c.y - t / 2 + 0.4, w - 0.8, t - 0.8, 1.5); b.fill();
+  }
+  b.restore();
+  for (const [x0, y0, x1, y1, col] of [[0, 0.35, plate.w, 0.35, 'rgba(255,255,255,.22)'], [0.35, 0, 0.35, plate.h, 'rgba(255,255,255,.12)'], [0, plate.h - 0.4, plate.w, plate.h - 0.4, 'rgba(0,0,0,.38)'], [plate.w - 0.4, 0, plate.w - 0.4, plate.h, 'rgba(0,0,0,.28)']]) { b.strokeStyle = col; b.lineWidth = 0.8; b.beginPath(); b.moveTo(x0, y0); b.lineTo(x1, y1); b.stroke(); }
+  return cv;
+}
+function paint(plate, cs, b, g, k, W, H, face) {
   const mm = (c) => { c.setTransform(k, 0, 0, k, 0, 0); };
   b.setTransform(1, 0, 0, 1, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  b.fillStyle = '#fff'; b.fillRect(0, 0, W, H); // (the strip under the picture stays white: what is only coloured)
+  b.drawImage(face, 0, 0);
   mm(b); mm(g);
-  b.fillStyle = FACE[plate.surf]; b.fillRect(0, 0, plate.w, plate.h);
   if (plate.decal) { b.fillStyle = '#101215'; b.fillRect(0, plate.h, plate.w, plate.extra); }
   const say = (x, y, t, size, col = '#eef2f6', weight = 600, only = null) => {
     if (!t) return;
@@ -764,14 +781,14 @@ export function makePlate(plate, nEng, find) {
   const base = canvas(W, H), glow = canvas(W, H), b = base.getContext('2d'), g = glow.getContext('2d');
   const map = texture(base), glow3 = texture(glow);
   const cs = plate.items.map((it) => control(it, plate, find));
-  const S = shape(plate, cs, W, H, k);
+  const S = shape(plate, cs, W, H, k), face = ground(plate, cs, k, W, H);
   const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: glow3, emissive: 0x000000, vertexColors: true, roughness: 0.62, metalness: 0.05 });
   const mesh = new THREE.Mesh(S.geo, mat);
   const panel = { controls: cs.filter((c) => c.can), all: cs, id: plate.id, base, glow, k, sig: null,
     paint(force) {
       const sig = cs.map((c) => c.sig()).join('|') + (annTest() ? 'T' : annDim() ? 'D' : '');
       if (!force && sig === panel.sig) return false;
-      panel.sig = sig; paint(plate, cs, b, g, k, W, H); map.needsUpdate = glow3.needsUpdate = true; return true;
+      panel.sig = sig; paint(plate, cs, b, g, k, W, H, face); map.needsUpdate = glow3.needsUpdate = true; return true;
     } };
   panel.paint(true);
   const P = S.geo.attributes.position, N = S.geo.attributes.normal;
@@ -815,4 +832,13 @@ export function makePlate(plate, nEng, find) {
   };
   return { plate, mesh, mat, panel, hit, tick, shape: S };
 }
-export function makePlates(nEng) { const find = finder(nEng); return plates(nEng).map((p) => makePlate(p, nEng, find)); }
+// The light where a plate is (7 x 7 from its top left corner, worked out by tools/build_a350_cabin.py), on its corners.
+function shade(plate, S, L) {
+  const P = S.geo.attributes.position, C = S.geo.attributes.color, at = (i, j) => L[Math.max(0, Math.min(6, j)) * 7 + Math.max(0, Math.min(6, i))];
+  for (let i = 0; i < P.count; i++) {
+    const x = (P.getX(i) * 1000 / plate.w + 0.5) * 7 - 0.5, y = (0.5 - P.getY(i) * 1000 / plate.h) * 7 - 0.5, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b;
+    const l = (at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v;
+    C.setXYZ(i, C.getX(i) * l, C.getY(i) * l, C.getZ(i) * l);
+  }
+}
+export function makePlates(nEng, light) { const find = finder(nEng); return plates(nEng).map((p) => { const q = makePlate(p, nEng, find); if (light && light[p.id]) shade(p, q.shape, light[p.id]); return q; }); }

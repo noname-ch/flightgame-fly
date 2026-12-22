@@ -586,6 +586,15 @@ try {
         const surv = FG.a350.mfd[0]; press('kccu-1', ['init', 'z', 'r', 'h', 'esc']);
         return { vhf2: R.vhf.VHF2.act, code: R.xpdr.code, surv, mfd: FG.a350.mfd[0] };
       });
+      // the cabin: the tablet's apps open and draw, an event and its repair work, the side window's crank turns
+      await waitFor(() => { FG.view3d.map.triggerRepaint(); return !!FG.cockpit3d.pit.cabin; }, 60000, 'the A350\'s cabin');
+      const c = await evaluate(() => {
+        const T = FG.tablet, out = {}; let t = performance.now() + 1e5; const paint = () => T.paint(t += 1e4, true);
+        for (const app of ['flight', 'map', 'weather', 'events', 'lists', 'cameras', 'cabin', 'settings']) { T.go(app); paint(); out[app] = T.hits.length; }
+        out.stopped = !!T.S.told; T.go('events'); paint(); T.tap('Engine 1 fire'); out.fire = FG.systems.S.eng[0].fire; paint(); T.tap('Repair everything'); out.whole = !FG.systems.S.eng[0].fire && !FG.pilot.state.crashed;
+        T.go(null); FG.cockpit3d.crank(0); out.win = FG.cockpit3d.windows()[0].to; FG.cockpit3d.crank(0); return out;
+      });
+      if (c.stopped || !c.fire || !c.whole || c.win !== 1 || ['flight', 'map', 'weather', 'events', 'lists', 'cameras', 'cabin', 'settings'].some((k) => !(c[k] > 2))) errors.push(`A350 cabin: ${JSON.stringify(c)}`);
       if (r.vhf2 !== 119.7 || r.code !== '2156' || r.surv !== 'SURV' || r.mfd !== 'FMS') errors.push(`A350 pedestal: ${JSON.stringify(r)}`);
     }
     if (/^A3[34]/.test(type) && !d.fg) errors.push(`${type}: not FlightGear's deck`);

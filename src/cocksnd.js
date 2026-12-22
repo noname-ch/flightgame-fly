@@ -447,8 +447,10 @@
     if (R['bed-cruise']) T(R['bed-cruise'].g.gain, (0.5 + 0.3 * clamp(q, 0, 1.5)) * wCru * bedK, 0.6);
     const synth = bedOn && inside ? 0.3 : 1; // (the recordings carry the engines and the air inside)
     // the air rushing past
-    T(L.wind.f.frequency, inside ? 250 + kt * 2.2 : 500 + kt * 9);
-    T(L.wind.g.gain, clamp(0.35 * q, 0, 0.9) * (inside ? 0.8 : 1) * synth);
+    // (a side window open: the wind roars in, src/cockpit3d.js)
+    const gap = inside && FG.cockpit3d && FG.cockpit3d.windowOpen ? FG.cockpit3d.windowOpen : 0;
+    T(L.wind.f.frequency, inside ? 250 + kt * (2.2 + 9 * gap) : 500 + kt * 9);
+    T(L.wind.g.gain, Math.max(clamp(0.35 * q, 0, 0.9) * (inside ? 0.8 : 1) * synth, gap * clamp(0.05 + kt / 170, 0, 1)));
     // the engines
     T(L.eng.f.frequency, prop ? 220 + 200 * k1 : 70 + 260 * k1 ** 1.5);
     T(L.eng.g.gain, (prop ? 0.5 : 0.35) * k1 ** 1.4 * (inside ? 0.7 : 1) * synth);
@@ -588,6 +590,10 @@
     cabin: () => { const s = FG.pilot && FG.pilot.state; return !!(s && s.active && ready() && familyOf(s.spec) === 'airbus' && shot('chime.mp3', 0.6, spk)); }, // (the real A320 chime)
     bell: () => ours('fire'), // (the fire warning, once round)
     apOff: () => ours('ap'),
+    // (the side window's crank ratcheting round, the pane sliding on its rail; a dull blow on the airframe; a tap on glass)
+    crank: () => { if (!FG.sound || !FG.sound.on || !ready()) return; for (let i = 0; i < 15; i++) burst({ type: 'bandpass', f: 2300 + (i % 3) * 260, q: 5, a: 0.002, d: 0.035, v: 0.16, at: i * 0.16 }); burst({ type: 'lowpass', f: 420, a: 0.4, d: 1.7, v: 0.12, at: 0.8 }); burst({ type: 'lowpass', f: 260, a: 0.004, d: 0.14, v: 0.5, at: 2.6 }); },
+    thump: () => { if (!FG.sound || !FG.sound.on || !ready()) return; burst({ type: 'lowpass', f: 180, a: 0.003, d: 0.4, v: 1 }); burst({ type: 'bandpass', f: 900, q: 0.8, a: 0.002, d: 0.12, v: 0.4 }); },
+    tap: () => { if (!FG.sound || !FG.sound.on || !ready()) return; burst({ type: 'bandpass', f: 1500, q: 3, a: 0.001, d: 0.02, v: 0.10 }); },
     familyOf, get family() { return fam; },
     get real() { return Object.fromEntries(Object.entries(R).map(([k, r]) => [k, { on: !!r.src, g: Math.round(r.g.gain.value * 1000) / 1000 }])); }, // (the real loops: loaded, how loud)
     tones, fx, log,

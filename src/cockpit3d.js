@@ -36,6 +36,8 @@ import * as THREE from 'three';
 const V = new URL(import.meta.url).search;
 const { canvas, texture, panelArt, tools, LIT, annTest, annDim, surface, deckOf } = await import(`./panels.js${V}`);
 const { makePlates } = await import(`./a350panels.js${V}`);
+const { cabin, load: cabinLoad, makeCabin } = await import(`./a350cabin.js${V}`);
+const { tablet, paint: paintTablet, click: tapTablet, tipAt } = await import(`./tablet.js${V}`);
 import(`./systems.js${V}`).then(() => Promise.all([import(`./aircraft.js${V}`), import(`./radio.js${V}`)])).catch((e) => console.warn('systems', e));
 
 // ---------- the decks' sizes ----------
@@ -536,7 +538,7 @@ const A350 = {
   mcdu: { x: 0.167, y: 0.372 }, thrust: { x: 0.043, y: 0.354, z: -0.790, len: 0.20 }, sb: [-0.107, 0.050], flaps: [0.134, 0.030],
   ovh: { w: 0.36, y: 0.557, z: 0.135, rise: 24, len: 0.722 }, // the overhead panel's front edge, and how steeply it goes up aft
 };
-export function buildA350(nEng, shell) {
+export function buildA350(nEng, cab) {
   useDeck('a350');
   D = { ...D, ...SHELL_DECK }; ({ HALF, ROOF, REAR, FLOOR } = D); EYE_X = D.EYE_X;
   const kind = 'a350', G = A350, V3 = (a) => new THREE.Vector3(...a);
@@ -548,7 +550,7 @@ export function buildA350(nEng, shell) {
     leather: std(0x23262b, { roughness: 0.55 }), bezel: std(0x2a2e34, { roughness: 0.5 }), dark: std(0x15171a, { roughness: 0.6 }),
     metal: std(COL.metal, { roughness: 0.35, metalness: 0.7 }), knob: std(0x2a2d31, { roughness: 0.45 }), frame: std(COL.frame, { roughness: 0.6 }),
   };
-  const lit = [], panels = [], clickables = [], wipers = [], screens = [], sticks = [], levers = {}, plates = [];
+  const lit = [], panels = [], clickables = [], wipers = [], screens = [], levers = {}, plates = [];
   // rows of points, joined (uv: a picture over them, its u and v per point)
   const sheet = (rows, mat, uvs) => {
     const n = rows[0].length, pos = [], uv = [], idx = [];
@@ -572,24 +574,6 @@ export function buildA350(nEng, shell) {
   const faceTop = (x) => { const h = hump(x), z = mix(F.sideTop, F.top[1], h), o = out(x); return [x, faceY(x, z, o), z]; };
   const faceY = (x, z, o) => mix(F.bot[0], F.endY, o) + (F.top[0] - F.bot[0]) * (z - F.bot[1]) / (F.top[1] - F.bot[1]);
   const faceBot = (x) => [x, faceY(x, F.bot[1], out(x)), F.bot[1]];
-  const xs = [];
-  for (let i = 0; i <= 12; i++) xs.push(-L.end[0] + (L.end[0] - L.side[0]) * i / 12);
-  for (let i = 1; i <= 10; i++) xs.push(-L.side[0] + (L.side[0] - L.mid[0]) * i / 10);
-  for (let i = 1; i < 8; i++) xs.push(-L.mid[0] + 2 * L.mid[0] * i / 8);
-  xs.push(...xs.slice(0, 23).map((x) => -x).reverse());
-  xs.push(-G.wing.from, G.wing.from); xs.sort((a, b) => a - b); // (and where the panel turns in)
-  {
-    // the lip: a padded roll, from the face's top round to the top, then away to the windscreen's sill (below the
-    // sight line over the lip, so that it is the lip that ends the view, as on the real one)
-    const sill = (x) => { const z = -0.40 + 0.13 * out(x), y = (0.591 - 0.356 * Math.abs(x) - 0.628 * z) / 0.692 - 0.05; return [x, Math.max(0.62, y), z - 0.02]; };
-    const roll = (x) => { const l = lipAt(x), f = faceTop(x), r = 0.008; return [f, [x, f[1] - 0.012, f[2] + 0.001], [x, l[1] + 0.004, l[2] - r * 1.9], [x, l[1] - 0.002, l[2] - r], [x, l[1] + 0.004, l[2] - r * 0.25], [x, l[1] + 0.018, l[2]], [x, l[1] + 0.060, l[2] - 0.012], sill(x)]; };
-    const cols = xs.map(roll);
-    root.add(sheet(cols[0].map((_, i) => cols.map((c) => c[i])), M.shield));
-    // the face, with its picture
-    root.add(sheet([xs.map(faceTop), xs.map(faceBot)], M.gap));
-    // its underside, back to the panel's top edge
-    root.add(sheet([xs.map(faceBot), xs.map((x) => { const a = Math.min(Math.abs(x), 0.93), q = panelAt(Math.sign(x) * uOf(a), 0); return [x, q[1] + 0.004, q[2] + 0.010]; })], M.under));
-  }
 
   // ----- the main panel: flat across the three middle screens, its ends turned in to the pilots -----
   function uOf(x) { return x <= G.wing.from ? x : G.wing.from + (x - G.wing.from) / G.wing.dir[0]; }
@@ -600,13 +584,6 @@ export function buildA350(nEng, shell) {
     if (a > G.wing.from) for (let k = 0; k < 3; k++) q[k] += (a - G.wing.from) * G.wing.dir[k];
     return [s * q[0], q[1], q[2]];
   }
-  const vEnd = (G.panel.top - G.panel.bot) / Math.cos(Math.atan(G.lean)), uEnd = G.wing.from + G.wing.end;
-  const us = [-uEnd, -G.wing.from, G.wing.from, uEnd];
-  for (let i = 0; i < 3; i++) root.add(sheet([[panelAt(us[i], 0), panelAt(us[i + 1] - (i ? 0 : 1e-6), 0)], [panelAt(us[i], vEnd), panelAt(us[i + 1] - (i ? 0 : 1e-6), vEnd)]], M.panel));
-  // (and what is behind its lower edge: the footwells' dark top)
-  root.add(sheet([[-uEnd, -G.wing.from, G.wing.from, uEnd].map((u) => panelAt(u, vEnd)), [-uEnd, -G.wing.from, G.wing.from, uEnd].map((u) => { const q = panelAt(u, vEnd); return [q[0], q[1] + 0.22, q[2] - 0.02]; })], M.under));
-  // (the cheeks: from the glareshield's ends to the pillars, down to the panel's top)
-  for (const s of [-1, 1]) root.add(sheet([[[s * 0.850, F.endY + 0.004, L.end[2] - 0.012], [s * 0.99, 0.60, L.end[2] - 0.012]], [[s * 0.850, F.endY + 0.004, F.bot[1]], [s * 0.99, 0.60, F.bot[1]]], [panelAt(s * uOf(0.85), 0), panelAt(s * uEnd, 0)]], M.under));
   // something flat put on a face: its middle, the directions right and up along it
   const onFace = (c, right, upD) => {
     const r = V3(right).normalize(), n = r.clone().cross(V3(upD)).normalize(), u = n.clone().cross(r);
@@ -659,30 +636,15 @@ export function buildA350(nEng, shell) {
   }
 
   // ----- the pedestal -----
-  const Q = G.ped, both = ([w, y, z], dz = 0) => [[-w, y, z + dz], [w, y, z + dz]];
-  {
-    root.add(sheet([both(Q.slope[0]), both(Q.slope[1])], M.panel));
-    root.add(sheet([both(Q.slope[1]), both(Q.fore[0])], M.panel));
-    // (the plates' own corners: 52 and 46 cm across, as the photos were laid out)
-    for (const [name, [a, b], w] of [['fore', Q.fore, 0.52], ['aft', Q.aft, 0.46]]) {
-      const up = [0, a[1] - b[1], a[2] - b[2]], g = onFace([0, a[1], a[2]], [1, 0, 0], up), o = new THREE.Group();
-      o.position.set(-w / 2, 0, 0.0015); g.add(o); mounts[name] = o;
-    }
-    // (its front's sides down to the floor; the rest of it, its rim, the levers and the handset: the plates')
-    for (const s of [-1, 1]) root.add(sheet([[...Q.slope, Q.fore[0]].map(([w, y, z]) => [s * w, y, z]), [...Q.slope, Q.fore[0]].map(([w, y]) => [s * Math.min(w, 0.225), y, FLOOR])], M.console));
+  const Q = G.ped;
+  // (the plates' own corners: 52 and 46 cm across, as the photos were laid out; its front and sides are the cabin's)
+  for (const [name, [a, b], w] of [['fore', Q.fore, 0.52], ['aft', Q.aft, 0.46]]) {
+    const up = [0, a[1] - b[1], a[2] - b[2]], g = onFace([0, a[1], a[2]], [1, 0, 0], up), o = new THREE.Group();
+    o.position.set(-w / 2, 0, 0.0015); g.add(o); mounts[name] = o;
   }
 
-  // ----- the side-sticks, tillers and pedals (on the shell's side consoles) -----
+  // ----- the wipers -----
   for (const s of [-1, 1]) {
-    const st = new THREE.Group(); st.position.set(s * D.stick[0], D.stick[1], D.stick[2]); root.add(st);
-    const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.052, 0.040, 4, 3), M.leather); boot.rotation.x = Math.PI / 2; boot.position.z = 0.02; st.add(boot);
-    const grip = new THREE.Group(); grip.position.z = 0.03; st.add(grip);
-    const g1 = rounded(0.036, 0.044, 0.11, 0.016, std(0x1c1e21, { roughness: 0.6 })); g1.position.z = 0.06; grip.add(g1);
-    const top = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 10), std(0x1c1e21, { roughness: 0.6 })); top.position.z = 0.12; grip.add(top);
-    grip.add(box(0.012, 0.012, 0.025, std(0xb33a2a), -s * 0.018, -0.010, 0.115)); // (the take-over button is red)
-    sticks.push({ side: s, grip });
-    const til = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.018, 24), M.knob); til.rotation.x = Math.PI / 2; til.position.set(s * D.tiller[0], D.tiller[1], D.tiller[2]); root.add(til);
-    for (const dx of [-0.11, 0.11]) root.add(box(0.10, 0.03, 0.17, M.knob, s * EYE_X + dx, 0.86, -1.08, [-0.5, 0, 0]));
     // the wiper: parked upright beside the centre post, it sweeps outboard from its foot below the glass
     const n = V3([s * 0.356, 0.692, 0.628]).normalize(), at = (x, z, off = 0.03) => V3([s * x, (0.591 - 0.356 * x - 0.628 * z) / 0.692, z]).addScaledVector(n, off), foot = at(0.19, -0.44);
     const piv = new THREE.Group(); piv.position.copy(foot); piv.userData = { axis: n, side: s };
@@ -696,20 +658,24 @@ export function buildA350(nEng, shell) {
   // ----- the overhead panel -----
   {
     const O = G.ovh, a = O.rise * Math.PI / 180, b = O.y - O.len * Math.cos(a), zb = O.z + O.len * Math.sin(a);
-    root.add(sheet([[[-O.w, b, zb], [O.w, b, zb]], [[-O.w, O.y, O.z], [O.w, O.y, O.z]]], M.gap));
     const g = onFace([0, b, zb], [1, 0, 0], [0, -Math.cos(a), Math.sin(a)]), o = new THREE.Group(); o.position.set(-O.w, 0, 0.0015); g.add(o); mounts.ovh = o;
-    for (const s of [-1, 1]) root.add(sheet([[[s * O.w, O.y, O.z], [s * O.w, b, zb]], [[s * (O.w + 0.03), O.y + 0.01, O.z + 0.03], [s * (O.w + 0.03), b, zb + 0.03]]], M.panel));
   }
 
   // ----- every panel's plate, with its buttons (src/a350panels.js) -----
-  for (const q of makePlates(nEng)) {
+  for (const q of makePlates(nEng, cab && cab.info.plates)) {
     const { surf, x, y, w, h } = q.plate;
     q.mesh.position.set((x + w / 2) / 1000, -(y + h / 2) / 1000, 0); mounts[surf].add(q.mesh);
-    q.mesh.userData.plate = q; clickables.push(q.mesh); lit.push(q.mat); panels.push(q.panel); plates.push(q);
+    q.mesh.receiveShadow = true; q.mesh.userData.plate = q; clickables.push(q.mesh); lit.push(q.mat); panels.push(q.panel); plates.push(q);
   }
 
-  // ----- the walls, windows, ceiling, floor, seats and consoles -----
-  root.add(new THREE.Mesh(shell, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.03, side: THREE.DoubleSide })));
+  // ----- the walls, windows, ceiling, floor, seats, sticks and pedals: the cabin (src/a350cabin.js), its light baked in;
+  // the side windows' cranks and the tablets are clicked -----
+  const C = cab ? makeCabin(cab, tablet.texture()) : null;
+  if (C) {
+    root.add(C.root);
+    for (const it of C.cranks) for (const m of it.meshes) { m.userData.click = { tip: () => windowTip(it.w), click: () => windowCrank(it.w, it.side) }; clickables.push(m); }
+    for (const it of C.screens) for (const m of it.meshes) { m.userData.tablet = it.side; clickables.push(m); }
+  }
 
   const hemi = new THREE.HemisphereLight(0xdfeaff, 0x3a3630, 1.2), sun = new THREE.DirectionalLight(0xfff3e0, 1.6), amb = new THREE.AmbientLight(0xffffff, 0.35);
   const dome = new THREE.PointLight(0xffe2b8, 0, 4, 1); dome.position.set(0, -0.4, 0.42);
@@ -722,7 +688,7 @@ export function buildA350(nEng, shell) {
   const place = (mod) => (mod.ped
     ? { pos: [Math.sign(mod.at) * G.mcdu.x, G.mcdu.y, pedZ(G.mcdu.y) + 0.010], tilt: Math.atan(rise) - A320_MCDU.tilt }
     : { pos: [Math.sign(mod.at) * 0.204, (F.top[0] + F.bot[0]) / 2 - 0.012, (F.top[1] + F.bot[1]) / 2 - 0.004], tilt: 0 });
-  return { kind, nEng, eyeX: D.EYE_X, D, shell: true, scene, root, screens, gear, levers, sticks, lit, panels, plates, clickables, wipers, hemi, sun, amb, dome, flood, at: { place } };
+  return { kind, nEng, eyeX: D.EYE_X, D, shell: true, cabin: C, scene, root, screens, gear, levers, sticks: [], lit, panels, plates, clickables, wipers, hemi, sun, amb, dome, flood, at: { place } };
 }
 
 // ---------- the real A320-family flight deck (FlightGear's, src/fgdeck.js) ----------
@@ -733,50 +699,24 @@ export function buildA350(nEng, shell) {
 const FG_PACK = new URL('../cockpits/A320-family.fgck', import.meta.url).href;
 const fg = { pack: null, loading: null, failed: false, Deck: null };
 const fgKind = (kind) => ['a320', 'a330', 'a330neo', 'a340', 'a346'].includes(kind) && !fg.failed && !/[?&]built\b/.test(location.search);
-// ---------- the A350's walls, roof, floor, seats and consoles from a free model ----------
-// cockpits/A350-shell.bin (tools/build_a350_shell.py: "Airbus Cockpit Interior" by davidolaleye1, CC-BY-4.0, in the
-// A350's colours, without its glass, buttons, screens, pedestal and side-sticks): it stands in for the deck's own walls,
-// windows, roof, floor, door, seats and console boxes once it has come (not with ?built). Its numbers: the captain's eye
-// at its seat, the walls further out, its floor; the side-sticks and tillers on its consoles before the pilots' knees.
-const SHELL_URL = new URL('../cockpits/A350-shell.bin', import.meta.url).href;
-const SHELL_DECK = { EYE_X: 0.53, HALF: 1.55, ROOF: 0.6, FLOOR: -1.33, stick: [0.91, 0.46, -0.716], tiller: [1.12, 0.62, -0.706], charm: [-0.25, 0.545, 0.13] };
-const shellSt = { geo: null, loading: null, failed: false };
-const shellKind = (kind) => kind === 'a350' && !shellSt.failed && !/[?&]built\b/.test(location.search);
+// ---------- the A350's cabin round its dashboard (src/a350cabin.js) ----------
+// Its walls, windows, seats, consoles, sticks and pedals with their light (cockpits/A350-cabin.bin): it stands in for the
+// deck's own once it has come (not with ?built). Its numbers: the captain's eye at its seat, the walls further out.
+const SHELL_DECK = { EYE_X: 0.53, HALF: 1.55, ROOF: 0.6, FLOOR: -1.33, charm: [-0.25, 0.545, 0.13] };
+const shellKind = (kind) => kind === 'a350' && !cabin.failed && !/[?&]built\b/.test(location.search);
 function shellLoad() {
-  if (shellSt.loading) return;
-  shellSt.loading = fetch(SHELL_URL).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
-    .then((buf) => {
-      shellSt.geo = shellGeometry(buf);
-      for (const k of Object.keys(pits)) if (shellKind(pits[k].kind) && !pits[k].shell) delete pits[k];
-      if (FG.view3d && FG.view3d.map) FG.view3d.map.triggerRepaint();
-    })
-    .catch((e) => { shellSt.failed = true; console.warn('the A350 deck\'s walls and seats (cockpits/A350-shell.bin) did not load:', e); });
+  if (!cabin.loading) cabinLoad().then(() => { if (FG.view3d && FG.view3d.map) FG.view3d.map.triggerRepaint(); });
 }
-// "A35S", version, the triangle count, then three corners each: position (mm, 3 × i16), normal (3 × i8), colour (sRGB 3 × u8)
-function shellGeometry(buf) {
-  const dv = new DataView(buf);
-  if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'A35S') throw new Error('not an A350 shell');
-  const n = dv.getUint32(8, true) * 3;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  const lin = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
-  for (let i = 0, o = 12; i < n; i++, o += 12) for (let k = 0; k < 3; k++) {
-    pos[i * 3 + k] = dv.getInt16(o + 2 * k, true) / 1000;
-    nor[i * 3 + k] = dv.getInt8(o + 6 + k) / 127;
-    col[i * 3 + k] = lin(dv.getUint8(o + 9 + k));
-  }
-  // (the captain's inboard armrest folded up: it would hide the pedestal; its corners drawn together)
-  for (let t = 0; t < n; t += 3) {
-    let arm = true;
-    for (let i = t; i < t + 3 && arm; i++) arm = pos[i * 3] > -0.32 && pos[i * 3] < -0.23 && pos[i * 3 + 1] > -0.17 && pos[i * 3 + 1] < 0.22 && pos[i * 3 + 2] > -0.62 && pos[i * 3 + 2] < -0.53;
-    if (arm) for (let i = t * 3; i < t * 3 + 9; i++) pos[i] = pos[t * 3 + (i % 3)];
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeBoundingSphere();
-  return g;
+// The side window: its crank opens and shuts it, slowly enough and low enough only.
+const windowTip = (w) => `Side window: ${w.to ? 'shut' : 'open'} it with the crank`;
+function windowCrank(w, side) {
+  const P = FG.pilot, st = P.state, A = P.api, kt = A ? A.ias() : 0;
+  if (!w.to && !st.onGround && (kt > 200 || st.h > 3048)) { if (A) A.say(kt > 200 ? 'The air stream holds the window shut: below 200 kt only' : 'The cabin\'s pressure holds the window shut: below 10,000 ft only', 'amber', 3500); return; }
+  w.to = w.to ? 0 : 1;
+  if (FG.cocksnd && FG.cocksnd.crank) FG.cocksnd.crank(side);
 }
+// how far open the windows are (0 … 1, both together at most 1): the wind's noise (src/cocksnd.js)
+const windowOpen = () => (shown() && pit.cabin ? Math.min(1, pit.cabin.win[0].open + pit.cabin.win[1].open) : 0);
 // (the A350s and the A380 keep their own deck, with the A320's 3D modules grafted on: graft below)
 const graftKind = (kind) => kind === 'a350' && !fg.failed && !/[?&]built\b/.test(location.search);
 function fgLoad() {
@@ -2086,7 +2026,7 @@ function poseControls(st) {
   if (L.thrust) poseLevers(L, st); // (the A350's are its plates')
   for (const s of pit.sticks) {
     const pitch = st.stick || 0, roll = st.roll || 0;
-    s.grip.rotation.x = ease(s.grip.rotation.x, -0.25 * pitch, 0.4); // (pulled back: nose up)
+    s.grip.rotation.x = ease(s.grip.rotation.x, 0.25 * pitch, 0.4); // (pulled back: nose up)
     s.grip.rotation.y = ease(s.grip.rotation.y, 0.25 * roll, 0.4);
   }
   const gArm = pit.gear.userData.arm;
@@ -2111,7 +2051,7 @@ const ndc = new THREE.Vector2();
 let tipEl = null, hooked = false, downAt = null;
 const clicks = []; // (the last clicks on controls: FG.cockpit3d.clicks, for the tests)
 let clickCount = 0;
-const shown = () => !!pit && performance.now() - drawnAt < 1500 && !!FG.pilot && FG.pilot.active && FG.pilot.cam === 'cockpit' && has(FG.pilot.type); // (slow machines draw few frames)
+const shown = () => !!pit && performance.now() - drawnAt < 5000 && !!FG.pilot && FG.pilot.active && FG.pilot.cam === 'cockpit' && has(FG.pilot.type); // (slow machines draw few frames)
 function pick(ev) {
   if (!shown() || !FG.view3d || !FG.view3d.map || (FG.photo && FG.photo.active)) return null; // (photo mode: nothing to click)
   const r = FG.view3d.map.getCanvas().getBoundingClientRect();
@@ -2122,6 +2062,10 @@ function pick(ev) {
   const u = hit.object.userData;
   if (u.click) return { c: u.click, fx: 0, fy: 0 };
   if (u.plate) return u.plate.hit(hit);
+  if (u.tablet != null) { // (from the seat a click leans towards it; close by it works what is under the finger)
+    const [a, b] = [hit.uv.x, hit.uv.y], near = leaning === u.tablet;
+    return { c: { tip: () => (near ? tipAt(a, b) : 'Tablet: lean closer (8)'), click: (o = {}) => { if (o.wheel) return; if (near) tapTablet(a, b); else lean(u.tablet); } }, fx: 0, fy: 0 };
+  }
   if (u.fgNode && MCDU_KEYS.has(u.fgNode)) return { c: mcduKey(u.fgNode), fx: 0, fy: 0 };
   if (u.fgNode && pit.fg && pit.fg.deck) {
     // (FlightGear's deck: the node's controls; left click, right click (its middle button), the wheel. A click that
@@ -2163,7 +2107,9 @@ function hook() {
   box.addEventListener('pointerdown', (ev) => { downAt = [ev.clientX, ev.clientY]; }, true);
   box.addEventListener('click', (ev) => {
     if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 4) return;
-    if (act(pick(ev), { button: 0, shift: ev.shiftKey })) ev.stopPropagation();
+    const h = pick(ev);
+    if (act(h, { button: 0, shift: ev.shiftKey })) ev.stopPropagation();
+    else if (!h && leaning != null && shown()) { ev.stopPropagation(); lean(null); } // (beside the tablet: back in the seat)
   }, true);
   box.addEventListener('contextmenu', (ev) => {
     const h = pick(ev);
@@ -2244,9 +2190,9 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   // (the A320s, A330s and A340s: FlightGear's real deck once its pack has come, the deck built here until then)
   const real = fgKind(kind), grafted = graftKind(kind), shelled = shellKind(kind);
   if ((real || grafted) && !fg.pack) fgLoad();
-  if (shelled && !shellSt.geo) shellLoad();
+  if (shelled && !cabin.data) shellLoad();
   // (the A350's real deck needs both: the A320's modules and its own windows and walls; until then the simple one)
-  const shell = shelled && grafted && fg.pack ? shellSt.geo : null;
+  const shell = shelled && grafted && fg.pack ? cabin.data : null;
   const key = `${real && fg.pack ? 'fg-' : grafted && fg.pack ? 'g-' : ''}${shell ? 's-' : ''}${kind}${nEng}`;
   if (!pits[key]) pits[key] = real && fg.pack ? buildFg(kind, nEng) : grafted && fg.pack ? graft(shell ? buildA350(nEng, shell) : build(kind, nEng, true)) : build(kind, nEng);
   const was = pit;
@@ -2268,6 +2214,11 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   paintMcdus(now);
   if (pit.fg) fgSync(dt);
   if (pit.levers) poseControls(P.state);
+  if (pit.cabin) {
+    const moving = pit.cabin.pose(P.state, dt), onIt = paintTablet(now, leaning != null);
+    if (moving || onIt) shadowsAt = 0;
+    if ((moving || onIt || leaning != null) && FG.view3d.map) FG.view3d.map.triggerRepaint();
+  }
   // (the A350's buttons: down and up again; frames go on until they are still)
   if (pit.plates) { let busy = false; for (const q of pit.plates) busy = q.tick(dt || 0.016) || busy; if (busy && FG.view3d.map) FG.view3d.map.triggerRepaint(); }
   poseWindowCharm(pit, P);
@@ -2275,8 +2226,9 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   const sys = SYS();
   const L = sys ? sys.S.lt : null;
   const d = Math.max(0, Math.min(1, day));
-  pit.hemi.intensity = 0.3 + 0.75 * d;
-  pit.amb.intensity = 0.12 + 0.28 * d;
+  const open = pit.cabin ? 1.5 : 1; // (its shade is painted on: the open places get what the simple decks have everywhere)
+  pit.hemi.intensity = (0.3 + 0.75 * d) * open;
+  pit.amb.intensity = (0.12 + 0.28 * d) * open;
   const ex = seat.x == null ? pit.eyeX : seat.x; // (the eye's side: the captain's, the middle, the first officer's)
   if (sunB && d > 0.05) { pit.sun.intensity = 1.8 * d; pit.sun.position.set(sunB[0] * 10 - ex, sunB[1] * 10, sunB[2] * 10); pit.sun.target.position.set(-ex, 0, 0); }
   else pit.sun.intensity = 0;
@@ -2294,8 +2246,33 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   camera.up.set(-Math.sin(yaw) * Math.sin(pitch), -Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch));
   camera.lookAt(-ex + Math.sin(yaw) * Math.cos(pitch), -seat.back + Math.cos(yaw) * Math.cos(pitch), seat.up + Math.sin(pitch));
   camera.updateMatrixWorld();
+  if (pit.cabin) shadows(renderer, now, d);
   renderer.clearDepth();
   renderer.render(pit.scene, camera);
+  renderer.shadowMap.enabled = false;
+}
+// The sun through the windows: its shadows on the A350's cabin, worked out again only when it has moved against the
+// aircraft (or something in the cockpit has); and what the shiny things mirror, a plain sky over a dark floor.
+let shadowsAt = 0;
+const sunWas = new THREE.Vector3(), sunNow = new THREE.Vector3();
+function shadows(renderer, now, day) {
+  const C = pit.cabin, L = pit.sun, soft = matchMedia('(pointer: coarse)').matches;
+  if (!C.env) {
+    const sky = new THREE.Scene(), g = new THREE.SphereGeometry(5, 24, 16), col = [], p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const z = p.getY(i) / 5, k = z > 0 ? 0.55 + 0.45 * z : 0.10 + 0.10 * (1 + z); col.push(k * 0.92, k * 0.97, k * 1.05); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); sky.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false })));
+    const gen = new THREE.PMREMGenerator(renderer); C.env = gen.fromScene(sky, 0.02).texture; gen.dispose(); g.dispose();
+    for (const [m, k] of C.glossy) { m.envMap = C.env; m.envMapRotation.x = Math.PI / 2; m.userData.k = k; m.needsUpdate = true; }
+    L.castShadow = true; const n = soft ? 1024 : 2048; L.shadow.mapSize.set(n, n); L.shadow.bias = -0.0007; L.shadow.normalBias = 0.006; L.shadow.radius = 2.5;
+    Object.assign(L.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: 5, far: 15 }); L.shadow.camera.up.set(0, 0, 1);
+    L.shadow.autoUpdate = false;
+  }
+  for (const [m] of C.glossy) m.envMapIntensity = m.userData.k * (0.05 + 0.75 * day);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  if (L.intensity > 0) {
+    sunNow.copy(L.position).sub(L.target.position).normalize();
+    if (sunNow.distanceToSquared(sunWas) > 9e-6 || now - shadowsAt > 1500 || !shadowsAt) { if (now - (C.shAt || 0) > (soft ? 200 : 60)) { C.shAt = shadowsAt = now; sunWas.copy(sunNow); L.shadow.needsUpdate = true; } }
+  }
 }
 // Where the eye sits in the aircraft (the game's view3d.js cockpit camera): metres behind the nose and above the
 // wheels, scaled from the A350's by the fuselage's diameter; moved back and up for the view from behind the seats.
@@ -2323,6 +2300,24 @@ const at = { r: 1, c: 1, rear: false };
 const seat = { x: null, back: 0, up: 0 };
 const seatTo = { x: null, back: 0, up: 0, yaw: 0, pitch: 0, t: 0 };
 const stationX = (st) => (st === 'C' ? D.EYE_X : st === 'F' ? -D.EYE_X : 0);
+// Leaning over to a tablet (0 the captain's, 1 the first officer's; null: back in the seat): so close that it fills the view.
+let leaning = null;
+const TABLET = { at: [1.045, 0.420, -0.345], w: 0.262, h: 0.186 };
+function lean(side) {
+  if (side == null) { if (leaning != null) { leaning = null; at.rear = false; goTo(VIEWS[at.r][at.c]); } return; }
+  if (!pit || !pit.cabin) return;
+  leaning = side;
+  const s = side ? 1 : -1, [x, y, z] = TABLET.at, n = new THREE.Vector3(D.EYE_X - x, -y, -z).normalize(), t = Math.tan((camera.fov * Math.PI) / 360);
+  const d = Math.min(0.60, Math.max(TABLET.h * 0.56 / t, (TABLET.w * 0.53) / (t * Math.max(0.3, camera.aspect))));
+  seatTo.x = -s * (x + n.x * d); seatTo.back = -(y + n.y * d); seatTo.up = z + n.z * d;
+  seatTo.yaw = (Math.atan2(-n.x * s, -n.y) * 180) / Math.PI; seatTo.pitch = (Math.asin(-n.z) * 180) / Math.PI + (FG.pilot.LOOK_DOWN || 0); seatTo.t = 1;
+  if (FG.view3d && FG.view3d.map) FG.view3d.map.triggerRepaint();
+}
+// a view for the tablet's Cameras: 'home', 'rear' or a place in VIEWS
+function view(v) {
+  leaning = null;
+  if (typeof v === 'string') { if (v === 'rear') at.rear = false; move(v); } else { at.rear = false; [at.r, at.c] = v; goTo(VIEWS[at.r][at.c]); }
+}
 function goTo(v) {
   const [st, yaw, pitch, name] = v;
   seatTo.x = stationX(st); seatTo.back = st === 'R' ? 0.9 : 0; seatTo.up = st === 'R' ? 0.12 : 0;
@@ -2331,6 +2326,7 @@ function goTo(v) {
 }
 // move round the views (dr, dc: rows down, columns right); 'home' and 'rear'
 export function move(dr, dc) {
+  leaning = null;
   if (dr === 'home') { at.r = 1; at.c = 1; at.rear = false; goTo(VIEWS[1][1]); return; }
   if (dr === 'rear') { at.rear = !at.rear; goTo(at.rear ? BEHIND : VIEWS[at.r][at.c]); return; }
   at.rear = false;
@@ -2371,5 +2367,7 @@ function fgSpot(label, near) {
   }
   return use.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(use.length).toArray();
 }
-FG.cockpit3d = { get pit() { return pit; }, get clickCount() { return clickCount; }, fgSpot, get drawnAt() { return drawnAt; }, clicks, has, draw, eye, project: (p) => new THREE.Vector3(...p).project(camera).toArray(),
+FG.cockpit3d = { lean, view, get leaning() { return leaning; }, tabletKey: () => lean(leaning == null ? (seat.x < 0 ? 1 : 0) : null), get windowOpen() { return windowOpen(); },
+  windows: () => (pit && pit.cabin ? pit.cabin.win : null), crank: (i) => { if (pit && pit.cabin) windowCrank(pit.cabin.win[i], i); },
+  get pit() { return pit; }, get clickCount() { return clickCount; }, fgSpot, get drawnAt() { return drawnAt; }, clicks, has, draw, eye, project: (p) => new THREE.Vector3(...p).project(camera).toArray(),
   hitAt(x, y) { const h = pick({ clientX: x, clientY: y }); return h ? { tip: typeof h.c.tip === 'function' ? h.c.tip() : h.c.tip || '', shown: shown() } : { tip: null, shown: shown() }; }, get EYE_X() { const k = FG.pilot && kindOf(FG.pilot.type); return seat.x != null && k ? seat.x : pit && pit.kind === k && pit.shell ? pit.D.EYE_X : (k ? DECKS[k] : DECKS.a350).EYE_X; }, move }; // (move: the views, Ctrl + arrows) // (the game's view3d.js draws through this)

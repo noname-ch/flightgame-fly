@@ -229,9 +229,25 @@ before each pilot (the ND's MODE, RANGE, CSTR · WPT · VOR.D · NDB · ARPT, LS
 navigation map (the airport map under 10 NM) with its own settings beside it, apart from the pilot's ND (RANGE − / +,
 ARC · ROSE · PLAN, AIRPORT, CSTR · WPT · VOR.D · NDB · ARPT, TERR, and = ND to take the ND's); T.O PERF, LDG PERF and
 CHECKLIST are the flight's papers. Until the pack has come, or with `?built`, the A350's painted FCU, EFIS and
-keyboards stand in. Its walls, window frames, roof, floor, seats, side consoles and door are a free model's
-(`cockpits/A350-shell.bin`: "Airbus Cockpit Interior" by davidolaleye1, CC-BY-4.0, see `cockpits/README.md`), in the
-A350's colours; the side-sticks and tillers stand on its consoles before the pilots' knees.
+keyboards stand in.
+
+Round the dashboard stands its cabin (`src/a350cabin.js`, `cockpits/A350-cabin.bin`, made by
+`tools/build_a350_cabin.py`): the walls, windows, consoles, carpet, the seats with their cloth, stitching and belts, and
+the light in it: how much daylight reaches each corner is worked out once and painted on, and the sun throws real
+shadows through the windows. The side-sticks and their rubber boots, the tillers and the pedals (rudder and brakes) move
+with the flight. The crank under a side window opens it (click it; under 200 kt and 10,000 ft; the wind is loud): the
+real A350's side windows are fixed, its way out is the hatch in the roof, which is there too. The side consoles come
+from a free model ("Airbus Cockpit Interior" by davidolaleye1, CC-BY-4.0, see `cockpits/README.md`).
+
+**The tablet** (`src/tablet.js`; 8, or click it: the pilot leans over to it, a click beside it leans back). A small
+system with a home screen and apps, worked with the mouse or a finger:
+- **Flight:** the route, how far and how long, speed, height, wind, fuel, weight, engines. **Map:** airports, runways, the
+  route and the traffic round the aircraft. **Weather:** here, at the departure and at the arrival.
+- **Events:** failures and crashes at a tap: engine fires and failures, a bird strike, the electrics, the hydraulics, the
+  cabin's pressure, rough air, parts breaking off, a nose dive, an exploding tank … The ones that end the flight ask
+  twice. **Repair everything** makes the aircraft whole again (after a crash: start again).
+- **Checklists** that tick themselves, **Cameras** (the seats' views and the ones outside), **Cabin** (signs, lights, the
+  windows, the crew's call), **Settings** (brightness, light or dark pages, wallpaper, surprise failures).
 
 Every other panel of theirs is a plate of its own with a gap round it (`src/a350panels.js`: fifty of them, laid out
 after photos of the real overhead, pedestal and dashboard), its six hundred buttons, guards, knobs and toggles 3D ones
@@ -482,6 +498,9 @@ The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut b
 | `src/select.js` | The start screen (`FG.flySelect`): gallery, airport search and map, start, livery, time, wind. |
 | `src/cockpit3d.js` | The 3D flight decks: the A350's built here, FlightGear's for the A320 family (`FG.cockpit3d`, drawn by the game's view3d.js in the cockpit camera); their controls are clicked in 3D. |
 | `tools/export_a350_panels.mjs` | Writes those panels as a file for the Rust app (its `cockpits/A350-panels.bin`): run it after changing them. |
+| `src/a350cabin.js` | The A350's cabin round the dashboard: its light, seats, pedals, side-sticks, opening windows and tablets. |
+| `src/tablet.js` | The tablets' system and apps (`FG.tablet`). |
+| `tools/build_a350_cabin.py` | Makes `cockpits/A350-cabin.bin`, the cabin with its light worked out (`tools/bake_light.c`); after a change to the plates export them first. The Rust app has the same file. |
 | `src/a350panels.js` | The A350's panels in 3D: each a plate with its buttons, guards, knobs and toggles, and the register of what was pressed (`FG.buttons`). |
 | `src/fgdeck.js` | FlightGear's A320-family flight deck (`cockpits/A320-family.fgck`): the pack read, its rules, animations and controls played. |
 | `src/systems.js` | Lights, signs, APU, engine masters, fire and extinguishers, the E/WD's memo (`FG.systems`); other systems plug in. |

@@ -246,7 +246,8 @@
       vs = clamp((target - R.cabAlt) * 2, -350, 600);
     }
     if (!air && inflow && R.mode !== 'MAN') vs = clamp((field - R.cabAlt) * 4, -500, 500);
-    R.cabVs += (vs - R.cabVs) * (1 - Math.exp(-dt / 3));
+    if (R.hole && air) vs = clamp((altFt - R.cabAlt) * 6, -4000, 30000); // (a burst window: out in seconds; src/pilot.js event)
+    R.cabVs += (vs - R.cabVs) * (1 - Math.exp(-dt / (R.hole ? 0.5 : 3)));
     R.cabAlt = Math.min(Math.max(R.cabAlt + (R.cabVs / 60) * dt, -1000), Math.max(altFt, field));
     if (R.cabAlt > 14000 && !R.paxMasks) { R.paxMasks = 1; SYS.note('PAX OXY MASKS dropped'); A.say('Passenger oxygen masks dropped', 'amber', 4000); }
     // hypoxia: up there without the crew's oxygen
