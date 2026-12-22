@@ -227,14 +227,24 @@ The A350s and the A380 keep their own deck, with the A320's real 3D modules from
 `src/cockpit3d.js`): the FCU in the middle of the glareshield (its knobs, buttons and number windows), an EFIS panel
 before each pilot (the ND's MODE, RANGE, CSTR · WPT · VOR.D · NDB · ARPT, LS, FD, the VOR/ADF needles), and the
 two MCDUs on the front of the pedestal, where the A350 has its keyboards: their screens show the MCDU's pages and
-their keys type into it (a click on the screen opens the big MCDU, Y, to type on the keyboard). MASTER WARN and CAUT
-stay the A350's. The information system (OIS) beside each pilot has tabs along its bottom: MAP is the A320's
+their keys type into it (a click on the screen opens the big MCDU, Y, to type on the keyboard). The information system (OIS) beside each pilot has tabs along its bottom: MAP is the A320's
 navigation map (the airport map under 10 NM) with its own settings beside it, apart from the pilot's ND (RANGE − / +,
 ARC · ROSE · PLAN, AIRPORT, CSTR · WPT · VOR.D · NDB · ARPT, TERR, and = ND to take the ND's); T.O PERF, LDG PERF and
 CHECKLIST are the flight's papers. Until the pack has come, or with `?built`, the A350's painted FCU, EFIS and
 keyboards stand in. Its walls, window frames, roof, floor, seats, side consoles and door are a free model's
 (`cockpits/A350-shell.bin`: "Airbus Cockpit Interior" by davidolaleye1, CC-BY-4.0, see `cockpits/README.md`), in the
 A350's colours; the side-sticks and tillers stand on its consoles before the pilots' knees.
+
+Every other panel of theirs is a plate of its own with a gap round it (`src/a350panels.js`: forty of them, laid out
+after photos of the real overhead, pedestal and dashboard), its four hundred buttons, guards, knobs and toggles 3D ones
+that go down, open or turn when they are clicked (the wheel turns knobs). Those the A320 has too work the systems. The
+others do nothing yet, but they are remembered, ready for something to use them:
+
+```js
+FG.buttons.on('ovh.fctl.prim-1', (s, id) => { /* s.on, s.at, s.n: latched, its position, how often */ });
+FG.buttons.state['ovh.fctl.prim-1']; FG.buttons.press('ovh.fctl.prim-1'); FG.buttons.list(); // '*' hears them all
+addEventListener('flightgame:button', (e) => e.detail.id);
+```
 
 Each version keeps its own on the screens and on the overhead (0) and pedestal (9) pages (`src/panels.js` LAYOUTS;
 the built deck has them in 3D too):
@@ -457,6 +467,8 @@ The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut b
 | `src/cocksnd.js` | The flight deck's sounds (`FG.cocksnd`): the GPWS and each family's callouts and tones, the recorded insides, motors, breaking parts, crashes. |
 | `src/select.js` | The start screen (`FG.flySelect`): gallery, airport search and map, start, livery, time, wind. |
 | `src/cockpit3d.js` | The 3D flight decks: the A350's built here, FlightGear's for the A320 family (`FG.cockpit3d`, drawn by the game's view3d.js in the cockpit camera); their controls are clicked in 3D. |
+| `tools/export_a350_panels.mjs` | Writes those panels as a file for the Rust app (its `cockpits/A350-panels.bin`): run it after changing them. |
+| `src/a350panels.js` | The A350's panels in 3D: each a plate with its buttons, guards, knobs and toggles, and the register of what was pressed (`FG.buttons`). |
 | `src/fgdeck.js` | FlightGear's A320-family flight deck (`cockpits/A320-family.fgck`): the pack read, its rules, animations and controls played. |
 | `src/systems.js` | Lights, signs, APU, engine masters, fire and extinguishers, the E/WD's memo (`FG.systems`); other systems plug in. |
 | `src/aircraft.js` | Electrics, hydraulics, fuel, air and pressure, ice, ADIRS, GPWS, the small panels, the SD's pages. |

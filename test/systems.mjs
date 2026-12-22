@@ -566,6 +566,20 @@ try {
       return { fire: surf('overhead').controls.filter((c) => c.tip && /FIRE pushbutton: push/.test(c.tip)).length, screens: pit.screens.map((x) => x.kind),
         ovh: mods('overhead'), main: mods('main'), ped: mods('pedestal'), fg: !!pit.fg };
     }, n4);
+    // (the A350's own plates: src/a350panels.js; every control has its own name, is pressed and remembered)
+    if (type === 'A350-900') {
+      await waitFor(() => { FG.view3d.map.triggerRepaint(); return !!(FG.cockpit3d.pit && FG.cockpit3d.pit.plates); }, 60000, 'the A350\'s own deck with its plates');
+      const b = await evaluate(() => {
+        const ids = FG.cockpit3d.pit.plates.flatMap((p) => p.panel.controls.map((c) => c.id)), bad = [];
+        let heard = 0;
+        const off = FG.buttons.on('*', () => heard++);
+        const quiet = ids.filter((id) => !/fire|agent|master-[12]$|grvty|evac-cmd|mask/.test(id));
+        for (const id of quiet) { const n = FG.buttons.state[id].n; FG.buttons.press(id); if (FG.buttons.state[id].n !== n + 1) bad.push(id); }
+        off();
+        return { n: ids.length, own: new Set(ids).size, pressed: quiet.length, heard, bad };
+      });
+      if (b.n < 350 || b.own !== b.n || b.heard !== b.pressed || b.bad.length) errors.push(`A350 buttons: ${JSON.stringify(b)}`);
+    }
     if (/^A3[34]/.test(type) && !d.fg) errors.push(`${type}: not FlightGear's deck`);
     if (d.fire !== (n4 ? 5 : 3)) errors.push(`${type}: ${d.fire} FIRE pushbuttons`);
     if (/^A3[34]/.test(type)) {

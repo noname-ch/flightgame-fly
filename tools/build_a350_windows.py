@@ -197,11 +197,11 @@ low = [c[1] for c in cols] + [(1.86, REAR_Y, -0.65)]
 quad(top[3], top[4], low[4], low[3], WALL)
 
 # the brow over the windows and the ceiling up to the overhead panel's edges
-M1 = [(0, 0.610, 0.190), (0.63, 0.225, 0.325), (0.86, -0.12, 0.42), (1.17, -0.72, 0.47), (1.20, REAR_Y, 0.47)]
-M2 = [(0, 0.560, 0.180), (0.50, 0.360, 0.290), (0.66, -0.02, 0.48), (0.84, -0.55, 0.60), (0.86, REAR_Y, 0.62)]
-IN = [(0, 0.508, 0.166), (0.35, 0.508, 0.166), (0.35, 0.12, 0.337), (0.35, -0.13, 0.448), (0.35, REAR_Y, 0.62)]   # (tucked just over the overhead panel's edges)
+M1 = [(0, 0.635, 0.180), (0.63, 0.225, 0.325), (0.86, -0.12, 0.42), (1.17, -0.72, 0.47), (1.20, REAR_Y, 0.47)]
+M2 = [(0, 0.600, 0.160), (0.50, 0.360, 0.290), (0.66, -0.02, 0.48), (0.84, -0.55, 0.60), (0.86, REAR_Y, 0.62)]
+IN = [(0, 0.562, 0.141), (0.35, 0.562, 0.141), (0.35, 0.12, 0.337), (0.35, -0.095, 0.432), (0.35, REAR_Y, 0.62)]   # (tucked just over the overhead panel's edges)
 loft([top, M1, M2, IN], [BROW, CEILING, CEILING])
-quad((0, -0.13, 0.448), (0.35, -0.13, 0.448), (0.35, REAR_Y, 0.62), (0, REAR_Y, 0.62), CEILING)
+quad((0, -0.095, 0.432), (0.35, -0.095, 0.432), (0.35, REAR_Y, 0.62), (0, REAR_Y, 0.62), CEILING)
 
 # below the windows down to the floor; the footwell's front and the rear wall with its door
 bot = [(0, 1.40, FLOOR_Z), (1.10, 0.95, FLOOR_Z), (1.55, 0.05, FLOOR_Z), (1.80, -0.75, FLOOR_Z), (1.80, REAR_Y, FLOOR_Z)]

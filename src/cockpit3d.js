@@ -35,6 +35,7 @@ import * as THREE from 'three';
 // and the radios, which plug into them; all with this file's own version, so a browser never mixes old and new)
 const V = new URL(import.meta.url).search;
 const { canvas, texture, panelArt, tools, LIT, annTest, annDim, surface, deckOf } = await import(`./panels.js${V}`);
+const { makePlates } = await import(`./a350panels.js${V}`);
 import(`./systems.js${V}`).then(() => Promise.all([import(`./aircraft.js${V}`), import(`./radio.js${V}`)])).catch((e) => console.warn('systems', e));
 
 // ---------- the decks' sizes ----------
@@ -533,22 +534,21 @@ const A350 = {
   // the pedestal, front to back: half its width, y, z (the lower screen's slope; the MCDUs and radios; a step; the rest)
   ped: { slope: [[0.287, 0.716, -0.582], [0.268, 0.530, -0.7505]], fore: [[0.256, 0.500, -0.726], [0.256, 0.100, -0.814]], aft: [[0.224, 0.100, -0.826], [0.220, -0.420, -0.866]] },
   mcdu: { x: 0.167, y: 0.372 }, thrust: { x: 0.043, y: 0.354, z: -0.790, len: 0.20 }, sb: [-0.107, 0.050], flaps: [0.134, 0.030],
-  ovh: { w: 0.36, y: 0.500, z: 0.160, rise: 24 }, // the overhead panel's front edge, and how steeply it goes up aft
+  ovh: { w: 0.36, y: 0.557, z: 0.135, rise: 24, len: 0.722 }, // the overhead panel's front edge, and how steeply it goes up aft
 };
-function buildA350(nEng, shell) {
+export function buildA350(nEng, shell) {
   useDeck('a350');
   D = { ...D, ...SHELL_DECK }; ({ HALF, ROOF, REAR, FLOOR } = D); EYE_X = D.EYE_X;
-  const kind = 'a350', lay = 'a350g', G = A350, V3 = (a) => new THREE.Vector3(...a);
+  const kind = 'a350', G = A350, V3 = (a) => new THREE.Vector3(...a);
   const root = new THREE.Group();
   const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide, ...extra });
   const M = {
+    gap: std(0x1b1e22, { roughness: 1 }), // (what shows between the plates)
     panel: std(0x646d78), console: std(0x5a636e), shield: std(0x17191c, { roughness: 1 }), under: std(0x0c0d0f, { roughness: 1 }),
     leather: std(0x23262b, { roughness: 0.55 }), bezel: std(0x2a2e34, { roughness: 0.5 }), dark: std(0x15171a, { roughness: 0.6 }),
     metal: std(COL.metal, { roughness: 0.35, metalness: 0.7 }), knob: std(0x2a2d31, { roughness: 0.45 }), frame: std(COL.frame, { roughness: 0.6 }),
   };
-  const lit = [], panels = [], clickables = [], wipers = [], screens = [], sticks = [], levers = {};
-  const live = (name) => { const p = surface(name, lay, nEng); const m = std(0xffffff, { map: p.map, emissiveMap: p.glow, emissive: 0x000000, roughness: 0.7 }); lit.push(m); panels.push(p); return { p, m }; };
-  const click = (mesh, panel) => { mesh.userData.panel = panel; clickables.push(mesh); return mesh; };
+  const lit = [], panels = [], clickables = [], wipers = [], screens = [], sticks = [], levers = {}, plates = [];
   // rows of points, joined (uv: a picture over them, its u and v per point)
   const sheet = (rows, mat, uvs) => {
     const n = rows[0].length, pos = [], uv = [], idx = [];
@@ -577,6 +577,7 @@ function buildA350(nEng, shell) {
   for (let i = 1; i <= 10; i++) xs.push(-L.side[0] + (L.side[0] - L.mid[0]) * i / 10);
   for (let i = 1; i < 8; i++) xs.push(-L.mid[0] + 2 * L.mid[0] * i / 8);
   xs.push(...xs.slice(0, 23).map((x) => -x).reverse());
+  xs.push(-G.wing.from, G.wing.from); xs.sort((a, b) => a - b); // (and where the panel turns in)
   {
     // the lip: a padded roll, from the face's top round to the top, then away to the windscreen's sill (below the
     // sight line over the lip, so that it is the lip that ends the view, as on the real one)
@@ -585,11 +586,9 @@ function buildA350(nEng, shell) {
     const cols = xs.map(roll);
     root.add(sheet(cols[0].map((_, i) => cols.map((c) => c[i])), M.shield));
     // the face, with its picture
-    const { p, m } = live('glareshield');
-    const uvs = (f) => xs.map((x) => { const q = f(x); return [0.5 + x / (2 * F.end), clamp((q[2] - F.bot[1]) / (F.top[1] - F.bot[1]))]; });
-    root.add(click(sheet([xs.map(faceTop), xs.map(faceBot)], m, [uvs(faceTop), uvs(faceBot)]), p));
+    root.add(sheet([xs.map(faceTop), xs.map(faceBot)], M.gap));
     // its underside, back to the panel's top edge
-    root.add(sheet([xs.map(faceBot), xs.map((x) => { const a = Math.min(Math.abs(x), 0.93), q = panelAt(Math.sign(x) * uOf(a), 0); return [x, q[1] + 0.02, q[2] + 0.004]; })], M.under));
+    root.add(sheet([xs.map(faceBot), xs.map((x) => { const a = Math.min(Math.abs(x), 0.93), q = panelAt(Math.sign(x) * uOf(a), 0); return [x, q[1] + 0.004, q[2] + 0.010]; })], M.under));
   }
 
   // ----- the main panel: flat across the three middle screens, its ends turned in to the pilots -----
@@ -615,7 +614,9 @@ function buildA350(nEng, shell) {
   };
   const onPanel = (u, v) => { const a = panelAt(u, v), e = 0.001, r = panelAt(u + e, v), d = panelAt(u, v + e); return onFace(a, r.map((k, i) => k - a[i]), a.map((k, i) => k - d[i])); };
   const lowUp = G.low.down.map((k) => -k), onLow = (u, v) => onFace([u, G.low.c[1] + G.low.down[1] * v, G.low.c[2] + G.low.down[2] * v], [1, 0, 0], lowUp); // (v from the lower screen's middle)
-  const plate = (g, w, h, name) => { const { p, m } = live(name), q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.z = 0.003; g.add(click(q, p)); };
+  // the surfaces the plates lie on (src/a350panels.js): a frame at their top left corner; a dark sheet under them
+  const mounts = {};
+  const mount = (name, g, w, h) => { const o = new THREE.Group(); o.position.set(-w / 2, h / 2, 0.002); g.add(o); mounts[name] = o; const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.gap); q.position.z = 0.0015; g.add(q); };
   const screen = (g, w, h, k, px, side) => {
     g.add(box(w + 0.018, h + 0.022, 0.012, M.bezel, 0, 0, 0.002)); g.add(box(w + 0.004, h + 0.004, 0.0125, M.dark, 0, 0, 0.0025));
     const cv = canvas(px, Math.round(px * h / w)), tex = texture(cv);
@@ -634,9 +635,15 @@ function buildA350(nEng, shell) {
   screen(onLow(G.sfd.u, G.sfd.v - H / 2), G.sfd.s, G.sfd.s, 'isis', 256, 0);
   // the strips either side of the middle screen, and the pilots' own knobs at the panel's ends
   const strip = (G.duX - W) / 1;
-  plate(onPanel(-G.duX / 2, vMid), strip - 0.004, 0.205, 'stripL');
-  plate(onPanel(G.duX / 2, vMid), strip - 0.004, 0.205, 'stripR');
-  for (const s of [-1, 1]) plate(onPanel(s * (uO + W / 2 + 0.054), vMid), 0.076, 0.205, s < 0 ? 'sideL' : 'sideR');
+  mount('stripL', onPanel(-G.duX / 2, vMid), 0.092, 0.205);
+  mount('stripR', onPanel(G.duX / 2, vMid), 0.092, 0.205);
+  for (const s of [-1, 1]) mount(s < 0 ? 'sideL' : 'sideR', onPanel(s * (uO + W / 2 + 0.054), vMid), 0.076, 0.205);
+  // the glareshield's ends beside the EFIS panels: 56.5 cm along the face, from its bottom edge up to the lip
+  for (const s of [-1, 1]) {
+    const a = faceBot(s * 0.292), b = faceBot(s * 0.850), d = V3(b).sub(V3(a)).multiplyScalar(s), up = [0, F.top[0] - F.bot[0], F.top[1] - F.bot[1]];
+    const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + up[1] / 2, a[2] + up[2] / 2], g = onFace(c, d.toArray(), up), o = new THREE.Group();
+    o.position.set(-0.2825, 0.041, 0.002); g.add(o); mounts[s < 0 ? 'gsL' : 'gsR'] = o;
+  }
   // the gear lever: in the right strip's lower half
   const gear = onPanel(G.duX / 2, vMid + 0.052);
   {
@@ -654,12 +661,16 @@ function buildA350(nEng, shell) {
   // ----- the pedestal -----
   const Q = G.ped, both = ([w, y, z], dz = 0) => [[-w, y, z + dz], [w, y, z + dz]];
   {
-    const { p, m } = live('pedestal'), uv = (px) => [[0, 1 - px / 1024], [1, 1 - px / 1024]];
     root.add(sheet([both(Q.slope[0]), both(Q.slope[1])], M.panel));
     root.add(sheet([both(Q.slope[1]), both(Q.fore[0])], M.panel));
-    root.add(click(sheet([both(Q.fore[0]), both(Q.fore[1])], m, [uv(0), uv(410)]), p));
+    root.add(sheet([both(Q.fore[0]), both(Q.fore[1])], M.gap));
     root.add(sheet([both(Q.fore[1]), both(Q.aft[0])], M.console));
-    root.add(click(sheet([both(Q.aft[0]), both(Q.aft[1])], m, [uv(410), uv(1012)]), p));
+    root.add(sheet([both(Q.aft[0]), both(Q.aft[1])], M.gap));
+    // (the plates' own corners: 52 and 46 cm across, as the photos were laid out)
+    for (const [name, [a, b], w] of [['fore', Q.fore, 0.52], ['aft', Q.aft, 0.46]]) {
+      const up = [0, a[1] - b[1], a[2] - b[2]], g = onFace([0, a[1], a[2]], [1, 0, 0], up), o = new THREE.Group();
+      o.position.set(-w / 2, 0, 0.0015); g.add(o); mounts[name] = o;
+    }
     // its sides down to the floor, its back
     const line = [...Q.slope, ...Q.fore, ...Q.aft];
     for (const s of [-1, 1]) root.add(sheet([line.map(([w, y, z]) => [s * w, y, z]), line.map(([w, y]) => [s * Math.min(w, 0.225), y, FLOOR])], M.console));
@@ -671,9 +682,9 @@ function buildA350(nEng, shell) {
   {
     // the thrust levers in their drum between the MCDUs
     const T = G.thrust, base = new THREE.Group(); base.position.set(0, T.y, T.z); root.add(base);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.150, 36, 1, false), M.dark); drum.rotation.z = Math.PI / 2; base.add(drum);
-    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.106, 0.010, 36), M.console); c.rotation.z = Math.PI / 2; c.position.x = s * 0.076; base.add(c); }
-    base.add(box(0.150, 0.030, 0.050, M.console, 0, -0.106, 0.018));
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.150, 36, 1, false), M.dark); drum.rotation.z = Math.PI / 2; base.add(drum);
+    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.010, 36), M.console); c.rotation.z = Math.PI / 2; c.position.x = s * 0.076; base.add(c); }
+    base.add(box(0.150, 0.026, 0.034, M.console, 0, -0.082, 0.020));
     levers.thrust = [];
     const four = nEng > 2;
     for (const x of four ? [-0.054, -0.018, 0.018, 0.054] : [-T.x, T.x]) {
@@ -686,7 +697,6 @@ function buildA350(nEng, shell) {
     // the speed brake lever (left) and the flap lever (right), each in its slot
     const lever = ([x, y], w, col) => {
       const z = pedZ(y), g = new THREE.Group(); g.position.set(x, y, z - 0.045); root.add(g);
-      root.add(box(0.060, 0.120, 0.004, M.bezel, x, y, z + 0.002, [0.077, 0, 0])); root.add(box(0.012, 0.104, 0.005, M.dark, x, y, z + 0.0028, [0.077, 0, 0]));
       g.add(box(0.010, 0.012, 0.125, M.metal, 0, 0, 0.0625)); const k = rounded(w, 0.024, 0.022, 0.008, std(col, { roughness: 0.5 })); k.position.z = 0.130; g.add(k); return g;
     };
     levers.sb = lever(G.sb, 0.030, 0x1d1f22); levers.flaps = lever(G.flaps, 0.052, 0x1d1f22);
@@ -715,10 +725,17 @@ function buildA350(nEng, shell) {
 
   // ----- the overhead panel -----
   {
-    const op = surface('overhead', kind, nEng), m = std(0xffffff, { map: op.map, emissiveMap: op.glow, emissive: 0x000000, roughness: 0.7 }); lit.push(m); panels.push(op);
-    const O = G.ovh, len = 2 * O.w * op.H / op.W, a = O.rise * Math.PI / 180, b = O.y - len * Math.cos(a), zb = O.z + len * Math.sin(a);
-    root.add(click(quad([-O.w, b, zb], [O.w, b, zb], [-O.w, O.y, O.z], [O.w, O.y, O.z], m), op));
+    const O = G.ovh, a = O.rise * Math.PI / 180, b = O.y - O.len * Math.cos(a), zb = O.z + O.len * Math.sin(a);
+    root.add(sheet([[[-O.w, b, zb], [O.w, b, zb]], [[-O.w, O.y, O.z], [O.w, O.y, O.z]]], M.gap));
+    const g = onFace([0, b, zb], [1, 0, 0], [0, -Math.cos(a), Math.sin(a)]), o = new THREE.Group(); o.position.set(-O.w, 0, 0.0015); g.add(o); mounts.ovh = o;
     for (const s of [-1, 1]) root.add(sheet([[[s * O.w, O.y, O.z], [s * O.w, b, zb]], [[s * (O.w + 0.03), O.y + 0.01, O.z + 0.03], [s * (O.w + 0.03), b, zb + 0.03]]], M.panel));
+  }
+
+  // ----- every panel's plate, with its buttons (src/a350panels.js) -----
+  for (const q of makePlates(nEng)) {
+    const { surf, x, y, w, h } = q.plate;
+    q.mesh.position.set((x + w / 2) / 1000, -(y + h / 2) / 1000, 0); mounts[surf].add(q.mesh);
+    q.mesh.userData.plate = q; clickables.push(q.mesh); lit.push(q.mat); panels.push(q.panel); plates.push(q);
   }
 
   // ----- the walls, windows, ceiling, floor, seats and consoles -----
@@ -735,7 +752,7 @@ function buildA350(nEng, shell) {
   const place = (mod) => (mod.ped
     ? { pos: [Math.sign(mod.at) * G.mcdu.x, G.mcdu.y, pedZ(G.mcdu.y) + 0.010], tilt: Math.atan(rise) - A320_MCDU.tilt }
     : { pos: [Math.sign(mod.at) * 0.204, (F.top[0] + F.bot[0]) / 2 - 0.012, (F.top[1] + F.bot[1]) / 2 - 0.004], tilt: 0 });
-  return { kind, nEng, eyeX: D.EYE_X, D, shell: true, scene, root, screens, gear, levers, sticks, lit, panels, clickables, wipers, hemi, sun, amb, dome, flood, at: { place } };
+  return { kind, nEng, eyeX: D.EYE_X, D, shell: true, scene, root, screens, gear, levers, sticks, lit, panels, plates, clickables, wipers, hemi, sun, amb, dome, flood, at: { place } };
 }
 
 // ---------- the real A320-family flight deck (FlightGear's, src/fgdeck.js) ----------
@@ -2051,6 +2068,7 @@ function pick(ev) {
   if (!hit) return null;
   const u = hit.object.userData;
   if (u.click) return { c: u.click, fx: 0, fy: 0 };
+  if (u.plate) return u.plate.hit(hit);
   if (u.fgNode && MCDU_KEYS.has(u.fgNode)) return { c: mcduKey(u.fgNode), fx: 0, fy: 0 };
   if (u.fgNode && pit.fg && pit.fg.deck) {
     // (FlightGear's deck: the node's controls; left click, right click (its middle button), the wheel. A click that
@@ -2197,6 +2215,8 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   paintMcdus(now);
   if (pit.fg) fgSync(dt);
   if (pit.levers) poseControls(P.state);
+  // (the A350's buttons: down and up again; frames go on until they are still)
+  if (pit.plates) { let busy = false; for (const q of pit.plates) busy = q.tick(dt || 0.016) || busy; if (busy && FG.view3d.map) FG.view3d.map.triggerRepaint(); }
   poseWindowCharm(pit, P);
   // light: the sky, the sun, and the cockpit's own (dome, flood, the panels' integral lighting: INT LT)
   const sys = SYS();

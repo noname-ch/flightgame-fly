@@ -175,12 +175,12 @@ export function livePanel(W, H, bg, paintBase, controls) {
 // ---------- the controls ----------
 // A pushbutton: top / bot give { t, col, on } now.
 export function pbC(x, y, s, { top, bot, click, tip, w }) {
-  return { x, y, w: w || s, h: s, tip, click, sig: () => J([top && top(), bot && bot()]), draw: (T) => T.pb2(x, y, s, top && top(), bot && bot(), w || s) };
+  return { x, y, w: w || s, h: s, tip, top, bot, click, sig: () => J([top && top(), bot && bot()]), draw: (T) => T.pb2(x, y, s, top && top(), bot && bot(), w || s) };
 }
 // A toggle switch with its positions (top first) [[value, label], ...]; get() the value now, set(v).
 export function swC(x, y, s, label, opts, get, setv, tip) {
   return {
-    x: x + s * 0.4, y, w: s * 2.2, h: s * 1.6, tip: tip || label, sig: () => J(get()),
+    x: x + s * 0.4, y, w: s * 2.2, h: s * 1.6, tip: tip || label, opts, get, sig: () => J(get()),
     draw(T) {
       const at = Math.max(0, opts.findIndex((o) => String(o[0]) === String(get())));
       T.toggle(x, y, s, at, opts.length);
@@ -199,7 +199,7 @@ export function swC(x, y, s, label, opts, get, setv, tip) {
 export function rotC(x, y, r, label, opts, get, setv, tip) {
   const ang = (i) => (opts.length > 1 ? -0.9 + (1.8 * i) / (opts.length - 1) : 0);
   return {
-    x, y: y - r * 0.4, w: r * 4.2, h: r * 3.6, tip: tip || label, sig: () => J(get()),
+    x, y: y - r * 0.4, w: r * 4.2, h: r * 3.6, tip: tip || label, opts, get, sig: () => J(get()),
     draw(T) {
       const at = Math.max(0, opts.findIndex((o) => String(o[0]) === String(get())));
       opts.forEach(([, l], i) => T.label(x + Math.sin(ang(i)) * r * 1.75, y - Math.cos(ang(i)) * r * 1.6, l, Math.max(7, r * 0.42)));
@@ -217,7 +217,7 @@ export function rotC(x, y, r, label, opts, get, setv, tip) {
 // A continuous knob (lighting, brightness): 0 … 1; a click on its left half turns it down, on the right half up.
 export function dimC(x, y, r, label, get, setv) {
   return {
-    x, y, w: r * 3, h: r * 3, tip: `${label}: click left / right or the wheel`, sig: () => J(Math.round(get() * 20)),
+    x, y, w: r * 3, h: r * 3, tip: `${label}: click left / right or the wheel`, get, sig: () => J(Math.round(get() * 20)),
     draw(T) { T.knob(x, y, r, '#2a2d31', -2.3 + 4.6 * get()); T.label(x, y + r * 1.6, label, Math.max(7, r * 0.5)); T.label(x - r * 1.2, y + r * 0.9, 'OFF', 7); T.label(x + r * 1.2, y + r * 0.9, 'BRT', 7); },
     click({ fx, wheel }) { setv(Math.max(0, Math.min(1, get() + (wheel ? wheel * 0.1 : fx < 0 ? -0.25 : 0.25)))); },
   };
@@ -225,7 +225,7 @@ export function dimC(x, y, r, label, get, setv) {
 // The big red FIRE pushbutton of an engine or the APU, under its clear guard.
 export function fireC(x, y, w, h, name, litF, pushed, click) {
   return {
-    x, y, w, h, tip: `${name} FIRE pushbutton: push to cut its fuel and arm the agents`, click, sig: () => J([litF(), pushed(), annTest()]),
+    x, y, w, h, tip: `${name} FIRE pushbutton: push to cut its fuel and arm the agents`, lit: litF, click, sig: () => J([litF(), pushed(), annTest()]),
     draw(T, b, g) {
       const on = litF() || annTest(), dn = pushed();
       b.fillStyle = '#16181b'; b.fillRect(x - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8);
@@ -664,10 +664,10 @@ export const MODULES = {
       controls: keys.map((k, j) => {
         const r = j < 9 ? 0 : 1, c = j % 9;
         const tog = !['CLR', 'RCL', 'TO CONFIG', 'EMER CANC'].includes(k);
-        return pbC(28 + c * 53.5, 17 + r * 30, 26, { w: 50,
+        return Object.assign(pbC(28 + c * 53.5, 17 + r * 30, 26, { w: 50,
           top: () => null,
           bot: () => ({ t: k, col: k === 'CLR' || k === 'EMER CANC' ? 'white' : k === 'TO CONFIG' ? 'blue' : 'white', on: tog ? X().ecp === k : k === 'CLR' && SYS() && SYS().currentCautions().length > 0 }),
-          click: () => set('ecp', k), tip: tips[k] || `${k}: the systems display's ${k} page (again: back to automatic)` });
+          click: () => set('ecp', k), tip: tips[k] || `${k}: the systems display's ${k} page (again: back to automatic)` }), { key: k });
       }),
     };
   },
@@ -875,25 +875,7 @@ export const LAYOUTS = {
   },
 };
 LAYOUTS.a350.overhead = LAYOUTS.a320.overhead;
-// The A350's real flight deck in 3D (src/cockpit3d.js buildA350): FlightGear's FCU, EFIS panels and MCDUs are 3D ones,
-// so here is what is painted round them. Its surfaces are the real deck's pieces: on the glareshield MASTER WARN / CAUT
-// in the raised middle's shoulders (1500 pixels a metre), the strips either side of the middle screen (stripL: clock and
-// switching, stripR: anti-skid and autobrake over the gear lever; 1100 a metre), each pilot's knobs outboard of the
-// information system (sideL, sideR), the pedestal behind the MCDUs (the whole width, 410 pixels to its step).
-LAYOUTS.a350g = {
-  ...LAYOUTS.a350, bg: '#646d78', // (its panels' grey)
-  glareshield: [['warn', 791, 8, { i: 0, dir: 'v' }], ['warn', 1713, 8, { i: 1, dir: 'v' }]],
-  stripL: [['clock', 16, 2], ['switching', 2, 101, { dir: 'v' }]],
-  stripR: [['askid', 1, 4], ['autobrk', 62, 0, { dir: 'v' }]],
-  sideL: [['bright', 0, 8, { i: 0, dir: 'v' }]],
-  sideR: [['bright', 0, 8, { i: 1, dir: 'v' }]],
-  pedestal: [
-    ['rmp', 6, 272, { i: 0 }], ['rmp', 264, 272, { i: 1 }],
-    ['parkBrk', 176, 440], ['xpdr', 14, 526], ['ecp', 14, 582],
-    ['engPanel', 14, 652, { n2: true }], ['engPanel', 14, 652, { n4: true }],
-    ['dispBright', 196, 830, { n2: true }], ['dispBright', 196, 908, { n4: true }],
-  ],
-};
+// (The A350's 3D flight deck has its own plates and buttons, src/a350panels.js, which work these modules' controls.)
 // The A330s and A340s: the A320's deck (the same modules, the same places), with their own overhead HYD (no PTU)
 // and FUEL (a standby pump per wing and the trim tank on the A330; a feed tank, two pumps and a cross-feed valve per
 // engine on the A340) and what each version added:
