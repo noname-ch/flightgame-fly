@@ -125,7 +125,7 @@ const srv = http.createServer((q, r) => {
     const b = []; q.on('data', (d) => b.push(d)); q.on('end', () => { r.writeHead(200).end(); const k = path.basename(p); got[k] = Buffer.concat(b); if (k === 'done' || k === 'failed') end(k); });
     return;
   }
-  if (p === '/export.html') { r.writeHead(200, { 'Content-Type': 'text/html' }).end(page); return; }
+  if (p === '/export.html') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page); return; }
   const f = p.startsWith('/three/') ? path.join(process.env.THREE_DIR || '', path.basename(p)) : path.join(ROOT, p);
   fs.readFile(f, (e, d) => (e ? r.writeHead(404).end() : r.writeHead(200, { 'Content-Type': /\.m?js$/.test(f) ? 'text/javascript' : 'application/octet-stream' }).end(d)));
 });
