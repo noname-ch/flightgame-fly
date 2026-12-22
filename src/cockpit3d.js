@@ -623,15 +623,15 @@ export function buildA350(nEng, shell) {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); f.position.z = 0.0092; g.add(f);
     const sheen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.15, transparent: true, opacity: 0.12, depthWrite: false })); sheen.position.z = 0.0099; g.add(sheen);
     screens.push({ kind: k, cv, ctx: cv.getContext('2d'), tex, side });
-    if (k.startsWith('ois')) { f.userData.panel = oisPanel(side, cv); clickables.push(f); }
+    if (k.startsWith('ois') || k === 'mfd') { f.userData.panel = k === 'mfd' ? mfdPanel(cv) : oisPanel(side, cv); clickables.push(f); }
   };
   const [W, H] = G.du, vMid = (G.panel.top - G.panel.z) / Math.cos(Math.atan(G.lean)), uO = G.wing.from + G.wing.du;
   screen(onPanel(-uO, vMid), W, H, 'ois-c', 1024, 0);
   screen(onPanel(-G.duX, vMid), W, H, 'pfdnd-c', 1024, 0);
-  screen(onPanel(0, vMid), W, H, 'ewd', 1024, 0);
+  screen(onPanel(0, vMid), W, H, 'ewdsd', 1024, 0);
   screen(onPanel(G.duX, vMid), W, H, 'pfdnd-f', 1024, 1);
   screen(onPanel(uO, vMid), W, H, 'ois-f', 1024, 1);
-  screen(onLow(0, 0), W, H, 'sd', 1024, 0);
+  screen(onLow(0, 0), W, H, 'mfd', 1024, 0);
   screen(onLow(G.sfd.u, G.sfd.v - H / 2), G.sfd.s, G.sfd.s, 'isis', 256, 0);
   // the strips either side of the middle screen, and the pilots' own knobs at the panel's ends
   const strip = (G.duX - W) / 1;
@@ -663,43 +663,13 @@ export function buildA350(nEng, shell) {
   {
     root.add(sheet([both(Q.slope[0]), both(Q.slope[1])], M.panel));
     root.add(sheet([both(Q.slope[1]), both(Q.fore[0])], M.panel));
-    root.add(sheet([both(Q.fore[0]), both(Q.fore[1])], M.gap));
-    root.add(sheet([both(Q.fore[1]), both(Q.aft[0])], M.console));
-    root.add(sheet([both(Q.aft[0]), both(Q.aft[1])], M.gap));
     // (the plates' own corners: 52 and 46 cm across, as the photos were laid out)
     for (const [name, [a, b], w] of [['fore', Q.fore, 0.52], ['aft', Q.aft, 0.46]]) {
       const up = [0, a[1] - b[1], a[2] - b[2]], g = onFace([0, a[1], a[2]], [1, 0, 0], up), o = new THREE.Group();
       o.position.set(-w / 2, 0, 0.0015); g.add(o); mounts[name] = o;
     }
-    // its sides down to the floor, its back
-    const line = [...Q.slope, ...Q.fore, ...Q.aft];
-    for (const s of [-1, 1]) root.add(sheet([line.map(([w, y, z]) => [s * w, y, z]), line.map(([w, y]) => [s * Math.min(w, 0.225), y, FLOOR])], M.console));
-    root.add(sheet([both(Q.aft[1]), [[-0.22, Q.aft[1][1], FLOOR], [0.22, Q.aft[1][1], FLOOR]]], M.console));
-    // the raised rim along the MCDUs and radios
-    for (const s of [-1, 1]) { const a = Q.fore[0], b = Q.fore[1], len = Math.hypot(b[1] - a[1], b[2] - a[2]); root.add(box(0.008, len, 0.014, M.console, s * a[0], (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, [Math.atan2(a[2] - b[2], a[1] - b[1]), 0, 0])); }
-  }
-  const pedZ = (y) => { const [a, b] = y >= Q.fore[1][1] ? Q.fore : Q.aft; return a[2] + (b[2] - a[2]) * (y - a[1]) / (b[1] - a[1]); };
-  {
-    // the thrust levers in their drum between the MCDUs
-    const T = G.thrust, base = new THREE.Group(); base.position.set(0, T.y, T.z); root.add(base);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.150, 36, 1, false), M.dark); drum.rotation.z = Math.PI / 2; base.add(drum);
-    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.010, 36), M.console); c.rotation.z = Math.PI / 2; c.position.x = s * 0.076; base.add(c); }
-    base.add(box(0.150, 0.026, 0.034, M.console, 0, -0.082, 0.020));
-    levers.thrust = [];
-    const four = nEng > 2;
-    for (const x of four ? [-0.054, -0.018, 0.018, 0.054] : [-T.x, T.x]) {
-      const arm = new THREE.Group(); arm.position.set(x, 0, 0); base.add(arm);
-      arm.add(box(four ? 0.016 : 0.030, 0.024, T.len - 0.02, M.dark, 0, 0, (T.len - 0.02) / 2));
-      const grip = rounded(four ? 0.030 : 0.074, 0.030, 0.026, 0.011, std(0x1b1d20, { roughness: 0.5 })); grip.position.set(0, 0, T.len); arm.add(grip);
-      arm.add(box(four ? 0.018 : 0.026, 0.008, 0.030, std(0x33373d), 0, -0.018, T.len - 0.034)); // (the reverser's latch)
-      levers.thrust.push(arm);
-    }
-    // the speed brake lever (left) and the flap lever (right), each in its slot
-    const lever = ([x, y], w, col) => {
-      const z = pedZ(y), g = new THREE.Group(); g.position.set(x, y, z - 0.045); root.add(g);
-      g.add(box(0.010, 0.012, 0.125, M.metal, 0, 0, 0.0625)); const k = rounded(w, 0.024, 0.022, 0.008, std(col, { roughness: 0.5 })); k.position.z = 0.130; g.add(k); return g;
-    };
-    levers.sb = lever(G.sb, 0.030, 0x1d1f22); levers.flaps = lever(G.flaps, 0.052, 0x1d1f22);
+    // (its front's sides down to the floor; the rest of it, its rim, the levers and the handset: the plates')
+    for (const s of [-1, 1]) root.add(sheet([[...Q.slope, Q.fore[0]].map(([w, y, z]) => [s * w, y, z]), [...Q.slope, Q.fore[0]].map(([w, y]) => [s * Math.min(w, 0.225), y, FLOOR])], M.console));
   }
 
   // ----- the side-sticks, tillers and pedals (on the shell's side consoles) -----
@@ -748,7 +718,7 @@ export function buildA350(nEng, shell) {
   const scene = new THREE.Scene(); scene.add(root);
   const rise = (Q.fore[0][2] - Q.fore[1][2]) / (Q.fore[0][1] - Q.fore[1][1]);
   // where the A320's modules go: the EFIS panels right beside the FCU (56 cm together, as the A350's own), on the face;
-  // the MCDUs on the pedestal either side of the thrust levers, where the A350 has its keyboards
+  // the MCDUs on the pedestal either side of the thrust levers (only without the A350's plates, which bring its keyboards)
   const place = (mod) => (mod.ped
     ? { pos: [Math.sign(mod.at) * G.mcdu.x, G.mcdu.y, pedZ(G.mcdu.y) + 0.010], tilt: Math.atan(rise) - A320_MCDU.tilt }
     : { pos: [Math.sign(mod.at) * 0.204, (F.top[0] + F.bot[0]) / 2 - 0.012, (F.top[1] + F.bot[1]) / 2 - 0.004], tilt: 0 });
@@ -793,6 +763,12 @@ function shellGeometry(buf) {
     pos[i * 3 + k] = dv.getInt16(o + 2 * k, true) / 1000;
     nor[i * 3 + k] = dv.getInt8(o + 6 + k) / 127;
     col[i * 3 + k] = lin(dv.getUint8(o + 9 + k));
+  }
+  // (the captain's inboard armrest folded up: it would hide the pedestal; its corners drawn together)
+  for (let t = 0; t < n; t += 3) {
+    let arm = true;
+    for (let i = t; i < t + 3 && arm; i++) arm = pos[i * 3] > -0.32 && pos[i * 3] < -0.23 && pos[i * 3 + 1] > -0.17 && pos[i * 3 + 1] < 0.22 && pos[i * 3 + 2] > -0.62 && pos[i * 3 + 2] < -0.53;
+    if (arm) for (let i = t * 3; i < t * 3 + 9; i++) pos[i] = pos[t * 3 + (i % 3)];
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -952,7 +928,7 @@ function paintMcdus(now) {
 // ---------- the A320's modules in the A350 ----------
 // The A350 deck built above, with FlightGear's A320 modules (its real 3D FCU, the two EFIS control panels, the
 // two MCDUs) cut out of the pack and put where the A350 has them: the FCU in the middle of the glareshield, each EFIS
-// panel before its pilot (MASTER WARN / CAUT stay the A350's own, outboard of them), the MCDUs on the front of the pedestal where its keyboards (KCCU) are. They work as in the A320s (fgSync: the FCU's
+// panel before its pilot (MASTER WARN / CAUT stay the A350's own, outboard of them), the MCDUs on the front of the pedestal, only when its plates (src/a350panels.js, with its own keyboards) aren't there. They work as in the A320s (fgSync: the FCU's
 // knobs and windows, the EFIS's ND mode, range, options, LS, FD, needles; the MCDUs' pages and keys).
 // Each module: its box in pack space (a triangle is taken when all its corners are in it), where its middle goes in
 // the A350 (x across; on the glareshield's curve or the pedestal's slope) and the module's own tilt.
@@ -1000,6 +976,7 @@ function graft(p) {
   const A = p.at;
   let fcuTxt = null;
   for (const mod of GRAFT) {
+    if (mod.ped && p.plates) continue; // (the A350's own keyboards instead)
     const [x0, x1] = mod.box, [y0, y1, z0, z1] = mod.ped ? MCDU_BOX : GLARE_BOX, e = 0.004;
     const inBox = (x, y, z) => x >= x0 - e && x <= x1 + e && y >= y0 - e && y <= y1 + e && z >= z0 - e && z <= z1 + e;
     // the module: pack space about its own middle, turned and put in place
@@ -1762,6 +1739,7 @@ function oansScreen(c, W, H, P, side) {
 const OIS_TABS = ['MAP', 'T.O PERF', 'LDG PERF', 'CHECKLIST'];
 const OIS_RANGES = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160, 320];
 const OIS_TOP = 0.21; // (the part of the screen kept clear at its top)
+if (FG.a350) FG.a350.checklist = (side) => { oisSt[side].tab = 'CHECKLIST'; }; // (the keyboards' C/L MENU key)
 const oisSt = [0, 1].map(() => ({ tab: 'MAP', terr: false, nd: { mode: 'PLAN', range: 10, zoom: 1, arpt: true, opt: 'ARPT', needle: ['OFF', 'OFF'] } }));
 function oisRange(o, d) {
   const k = OIS_RANGES.findIndex((r) => r >= o.nd.range - 1e-6);
@@ -1839,6 +1817,73 @@ function oisPanel(side, cv) {
       const x = uv.x * cv.width, y = (1 - uv.y) * cv.height;
       const k = oisButtons(cv.width, cv.height, side).find((q) => q.click && x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
       return k ? { c: { tip: k.tip, click: k.click }, fx: 0, fy: 0 } : null;
+    },
+    paint() { paintedAt = 0; },
+  };
+}
+// The A350's lower screen: a multifunction display (MFD) for each pilot. FMS: the flight management pages (src/mcdu.js:
+// the keyboards on the pedestal type into them, a click on a line's left or right half is its line select key). SURV:
+// the transponder, TCAS and terrain warnings, their buttons to click. The keyboards' keys choose (src/a350panels.js).
+const MFD_TOP = 0.115, MFD_TABS = [['FMS', 'FMS'], ['SURV', 'SURV']];
+const rad = () => { const x = SYS(); return x && x.S && x.S.radio ? x.S.radio.xpdr : null; };
+const surv = () => { // [group, x, y, w, label, on, click, tip] (0 … 1 of a half)
+  const X = rad(), y = SYS(), b = [];
+  if (!X) return b;
+  const put = (v, k) => () => y.set(k, v), row = (yy, list, on, k, tip) => list.forEach(([v, l], i) => b.push({ x: 0.36 + i * 0.205, y: yy, w: 0.195, label: l, on: on === v, click: put(v, k), tip: `${tip}: ${l}` }));
+  row(0.17, [['AUTO', 'AUTO'], ['ON', 'ON'], ['STBY', 'STBY']], X.mode, 'xpdrMode', 'Transponder');
+  row(0.25, [[1, 'ON'], [0, 'OFF']], X.alt ? 1 : 0, 'xpdrAlt', 'Altitude reporting');
+  row(0.36, [['TA/RA', 'TA/RA'], ['TA', 'TA ONLY'], ['STBY', 'STBY']], X.tcas, 'tcas', 'TCAS');
+  row(0.44, [['ALL', 'NORM'], ['ABV', 'ABV'], ['BLW', 'BLW']], X.traffic, 'traffic', 'Traffic shown');
+  const G = gpwsCtl();
+  [['TERR SYS', 'GPWS TERR'], ['GPWS', 'GPWS SYS'], ['G/S MODE', 'G/S MODE'], ['FLAP MODE', 'FLAP MODE']].forEach(([l, t], i) => { const q = G[t]; if (!q) return; const off = !!(q.bot && q.bot() && q.bot().on); b.push({ x: 0.36, y: 0.55 + i * 0.075, w: 0.195, label: off ? 'OFF' : 'ON', on: !off, click: () => q.click({ button: 0 }), tip: `${l}: on or off`, name: l }); });
+  return b;
+};
+let gpwsAt = null;
+const gpwsCtl = () => { if (!gpwsAt) { gpwsAt = {}; if (FG.panels && FG.panels.MODULES && FG.panels.MODULES.gpws) for (const q of FG.panels.MODULES.gpws({ kind: 'a350', nEng: 2 }).controls) for (const t of ['GPWS TERR', 'GPWS SYS', 'G/S MODE', 'FLAP MODE']) if (String(typeof q.tip === 'function' ? q.tip() : q.tip || '').startsWith(t)) gpwsAt[t] = q; } return gpwsAt; };
+function mfd(c, W, H) {
+  const A = FG.a350 || { mfd: ['FMS', 'SURV'] }, w = W / 2;
+  for (const side of [0, 1]) {
+    c.save(); c.translate(side * w, 0); c.beginPath(); c.rect(0, 0, w, H); c.clip();
+    c.fillStyle = '#0a0d11'; c.fillRect(0, 0, w, H);
+    const fs = Math.round(H * 0.034), page = A.mfd[side], f = (k, b = 600) => { c.font = `${b} ${Math.round(k)}px system-ui, sans-serif`; };
+    c.textBaseline = 'middle'; c.textAlign = 'center';
+    // the bar with its menus
+    c.fillStyle = '#59626d'; c.fillRect(0, 0, w, H * 0.05);
+    f(fs); c.fillStyle = '#f2f5f8'; c.fillText(page === 'SURV' ? 'SURV' : `FMS ${side + 1}`, w * 0.5, H * 0.026);
+    MFD_TABS.forEach(([id, l], i) => { const x = w * (0.02 + i * 0.24), on = page === id; c.fillStyle = on ? '#0a0d11' : '#39414b'; c.fillRect(x, H * 0.056, w * 0.225, H * 0.048); c.strokeStyle = '#8d96a0'; c.lineWidth = 1.5; c.strokeRect(x, H * 0.056, w * 0.225, H * 0.048); c.fillStyle = on ? '#ffffff' : '#c3ccd5'; c.fillText(l, x + w * 0.1125, H * 0.081); });
+    c.fillStyle = '#8d96a0'; c.fillRect(0, H * 0.106, w, 2);
+    if (page === 'FMS') {
+      if (FG.mcdu && FG.mcdu.draw) { c.save(); c.translate(0, H * MFD_TOP); FG.mcdu.draw(c, w, H * (1 - MFD_TOP)); c.restore(); }
+      // (the box where the keyboard's words stand)
+      const row = H * (1 - MFD_TOP) / 14.2, y = H * MFD_TOP + row * 13.05; c.strokeStyle = '#4fd6ff'; c.lineWidth = 1.5; c.strokeRect(w * 0.015, y, w * 0.97, row * 1.08);
+    } else {
+      f(fs * 0.95); c.textAlign = 'left'; c.fillStyle = '#e8eef8';
+      for (const [t, y] of [['XPDR', 0.193], ['ALT RPTG', 0.273], ['TCAS', 0.383], ['TRAFFIC', 0.463], ['TAWS', 0.531]]) c.fillText(t, w * 0.04, H * y);
+      const X = rad(); if (X) { c.textAlign = 'right'; c.fillStyle = '#30d158'; f(fs * 0.95); c.fillText(`SQWK ${X.code}`, w * 0.97, H * 0.135); }
+      c.strokeStyle = '#59626d'; c.lineWidth = 1.5; for (const y of [0.315, 0.507]) { c.beginPath(); c.moveTo(w * 0.03, H * y); c.lineTo(w * 0.97, H * y); c.stroke(); }
+      for (const k of surv()) {
+        const x = k.x * w, y = k.y * H, bw = k.w * w, bh = H * 0.052;
+        c.fillStyle = k.on ? '#123a24' : '#1d242c'; c.fillRect(x, y, bw, bh); c.strokeStyle = k.on ? '#30d158' : '#59626d'; c.lineWidth = 2; c.strokeRect(x, y, bw, bh);
+        c.textAlign = 'center'; f(fs * 0.86); c.fillStyle = k.on ? '#5fe388' : '#c3ccd5'; c.fillText(k.label, x + bw / 2, y + bh / 2 + 1);
+        if (k.name) { c.textAlign = 'left'; f(fs * 0.86); c.fillStyle = '#c3ccd5'; c.fillText(k.name, w * 0.08, y + bh / 2 + 1); }
+      }
+    }
+    c.restore();
+  }
+  c.fillStyle = '#1a1d21'; c.fillRect(W / 2 - 2, 0, 4, H);
+}
+function mfdPanel(cv) {
+  return {
+    hit(uv) {
+      const A = FG.a350, W = cv.width, H = cv.height, side = uv.x < 0.5 ? 0 : 1, x = (uv.x * 2) % 1, y = 1 - uv.y;
+      if (!A) return null;
+      const say = (tip, click) => ({ c: { tip, click: () => { click(); paintedAt = 0; } }, fx: 0, fy: 0 });
+      void W; void H;
+      if (y > 0.05 && y < 0.106) { const i = Math.floor((x - 0.02) / 0.24); return MFD_TABS[i] ? say(`MFD: ${MFD_TABS[i][0] === 'FMS' ? 'the flight management pages' : 'transponder, TCAS and terrain'}`, () => { A.mfd[side] = MFD_TABS[i][0]; }) : null; }
+      if (A.mfd[side] === 'SURV') { const k = surv().find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + 0.052); return k ? say(k.tip, k.click) : null; }
+      // (the page's six pairs of lines: src/mcdu.js draw)
+      const row = (y - MFD_TOP) / (1 - MFD_TOP) * 14.2, n = Math.floor((row - 1.25) / 2) + 1;
+      return n >= 1 && n <= 6 ? say(`Flight management: line ${n}, ${x < 0.5 ? 'left' : 'right'}`, () => { if (FG.mcdu) FG.mcdu.press('lsk', `${x < 0.5 ? 'L' : 'R'}${n}`); }) : null;
     },
     paint() { paintedAt = 0; },
   };
@@ -1967,17 +2012,18 @@ function sdScreen(c, W, H, P) {
 }
 
 // After a screen is drawn: dark without power, the failure flags of a pilot's IR (src/aircraft.js), its brightness.
-const SCREEN_IDS = { stby3: ['isis'], pfd: ['pfd'], nd: ['nd'], 'pfdnd-c': ['pfd', 'nd'], 'pfdnd-f': ['pfd', 'nd'], ewd: ['ewd'], sd: ['sd'], isis: ['isis'], ois: ['sd'], 'ois-f': ['sd'] };
+const SCREEN_IDS = { ewdsd: ['ewd', 'sd'], mfd: ['mcdu1', 'mcdu2'], stby3: ['isis'], pfd: ['pfd'], nd: ['nd'], 'pfdnd-c': ['pfd', 'nd'], 'pfdnd-f': ['pfd', 'nd'], ewd: ['ewd'], sd: ['sd'], isis: ['isis'], ois: ['sd'], 'ois-f': ['sd'] };
 function finish(c, W, H, sc) {
   const sys = SYS();
   if (!sys || !sys.screenOn) return;
   const ids = (SCREEN_IDS[sc.kind] || ['sd']).map((k) => (k === 'pfd' || k === 'nd' ? `${k}${sc.side + 1}` : k));
+  if (sc.kind === 'ewdsd' || sc.kind === 'mfd') ids.forEach((id, i) => { if (!sys.screenOn(id)) { c.fillStyle = '#020203'; c.fillRect(i * W / 2, 0, W / 2, H); } });
   if (!ids.some((id) => sys.screenOn(id))) { c.fillStyle = '#020203'; c.fillRect(0, 0, W, H); return; }
   const side = sys.side ? sys.side(sc.side) : { att: true, nav: true, air: true };
   const flag = (t, x, y, k = 0.07) => { c.font = `700 ${Math.round(H * k)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ff3b30'; c.fillText(t, x, y); };
-  const two = ids.length === 2, pfdLeft = sc.kind === 'pfdnd-c';
+  const two = ids.length === 2, pfdLeft = sc.kind === 'pfdnd-c', left = (id) => (sc.kind.startsWith('pfdnd') ? id.startsWith('pfd') === pfdLeft : id === ids[0]);
   for (const id of ids) {
-    const x0 = two ? ((id.startsWith('pfd') === pfdLeft) ? 0 : W / 2) : 0, w = two ? W / 2 : W;
+    const x0 = two ? (left(id) ? 0 : W / 2) : 0, w = two ? W / 2 : W;
     if (id.startsWith('pfd') && !side.att) { c.fillStyle = '#05070a'; c.fillRect(x0, H * 0.18, w, H * 0.64); flag('ATT', x0 + w / 2, H / 2, 0.09); }
     if (id.startsWith('pfd') && !side.air) { flag('SPD', x0 + w * 0.12, H / 2); flag('ALT', x0 + w * 0.86, H / 2); }
     if (id.startsWith('nd') && !side.nav) { c.fillStyle = '#05070a'; c.fillRect(x0, H * 0.1, w, H * 0.8); flag(side.att ? 'MAP NOT AVAIL' : 'HDG', x0 + w / 2, H / 2, 0.06); }
@@ -1986,7 +2032,7 @@ function finish(c, W, H, sc) {
   if (B) for (const id of ids) {
     const b = B[id] ?? 1;
     if (b >= 0.99) continue;
-    const x0 = two ? ((id.startsWith('pfd') === pfdLeft) ? 0 : W / 2) : 0, w = two ? W / 2 : W;
+    const x0 = two ? (left(id) ? 0 : W / 2) : 0, w = two ? W / 2 : W;
     c.fillStyle = `rgba(0,0,0,${Math.min(1, 1 - b)})`; c.fillRect(x0, 0, w, H);
   }
 }
@@ -2010,6 +2056,10 @@ function paintScreens(now, P) {
       c.fillStyle = '#1a1d21'; c.fillRect(W / 2 - 2, 0, 4, H);
     } else if (sc.kind === 'pfd') pfdScreen(c, W, H, P);
     else if (sc.kind === 'nd') ndScreen(c, W, H, P, sc.side);
+    else if (sc.kind === 'ewdsd') { // (the A350's upper middle screen: the engines and warnings, the systems beside them)
+      ewdScreen(c, W / 2, H, P); c.save(); c.translate(W / 2, 0); c.beginPath(); c.rect(0, 0, W / 2, H); c.clip(); sdScreen(c, W / 2, H, P); c.restore();
+      c.fillStyle = '#1a1d21'; c.fillRect(W / 2 - 2, 0, 4, H);
+    } else if (sc.kind === 'mfd') mfd(c, W, H);
     else if (sc.kind === 'ewd') ewdScreen(c, W, H, P);
     else if (sc.kind === 'sd') sdScreen(c, W, H, P);
     else if (sc.kind === 'isis') isis(c, W, H, info);
@@ -2022,15 +2072,18 @@ function paintScreens(now, P) {
 }
 
 const ease = (a, b, k) => a + (b - a) * k;
-// Levers, sticks, the gear lever and the wipers where they are.
-function poseControls(st) {
-  const L = pit.levers;
+function poseLevers(L, st) {
   const lev = st.lever ?? 0;
   const ang = lev < 0 ? 0.55 + 0.25 * Math.min(1, -lev) : 0.55 - 1.0 * lev; // (back = idle, forward = TOGA; reverse pulls it back further)
   for (const a of L.thrust) a.rotation.x = ease(a.rotation.x, ang - 0.25, 0.3);
   L.sb.rotation.x = ease(L.sb.rotation.x, -0.5 + 0.9 * Math.max(st.sb || 0, st.gs || 0), 0.3);
   const confs = Math.max(1, (st.spec && st.spec.conf ? st.spec.conf.length - 1 : 4));
   L.flaps.rotation.x = ease(L.flaps.rotation.x, -0.5 + 1.0 * Math.min(1, (st.conf || 0) / confs), 0.3);
+}
+// Levers, sticks, the gear lever and the wipers where they are.
+function poseControls(st) {
+  const L = pit.levers;
+  if (L.thrust) poseLevers(L, st); // (the A350's are its plates')
   for (const s of pit.sticks) {
     const pitch = st.stick || 0, roll = st.roll || 0;
     s.grip.rotation.x = ease(s.grip.rotation.x, -0.25 * pitch, 0.4); // (pulled back: nose up)

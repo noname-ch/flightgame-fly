@@ -150,9 +150,9 @@ you fly, the keyboard is the plane's (the game's keys come back when you leave):
 - C cycles the cameras (chase, cockpit with a head-up display, wing, fly-by), V chase, N wing. P pauses, H lists the
   keys, Esc opens a menu (the flight waits): resume, start this flight again, or leave the cockpit.
 - The A350s have a 3D flight deck in the cockpit camera: the six screens show the PFD and navigation display, the engine
-  and warning display, the wheel page and the information system; the thrust levers, side-sticks, gear lever, flap and
-  speed brake levers move, the sun shines in and the panels light up at night. Its FCU, EFIS panels and MCDUs are the
-  A320's real 3D ones (below), and the information systems beside each pilot have a MAP page with its own settings.
+  and warning display with the systems beside it, the flight management pages and the information system; the thrust
+  levers, side-sticks, gear lever, flap and speed brake levers move, the sun shines in and the panels light up at night.
+  Its FCU and EFIS panels are the A320's real 3D ones (below), its pedestal is laid out as the real one's, and the information systems beside each pilot have a MAP page with its own settings.
   Drag to look round (double click: ahead again); I puts the big PFD and engine display over the view as well.
 - Checkpoints: Z (or ⚑ Checkpoint) keeps the flight as it is now; Backspace (or ⟲ Retry, or from the menu or after
   a crash) puts it back there, paused until P, as often as it takes: practise a landing until it works. The
@@ -224,10 +224,8 @@ address, they fly with the deck built here from the panel modules (six square sc
 the SD, ND, PFD; the MCDUs on the pedestal). Drag to look round; look up and to the right for the overhead panel.
 
 The A350s and the A380 keep their own deck, with the A320's real 3D modules from that pack in it (`graft` in
-`src/cockpit3d.js`): the FCU in the middle of the glareshield (its knobs, buttons and number windows), an EFIS panel
-before each pilot (the ND's MODE, RANGE, CSTR · WPT · VOR.D · NDB · ARPT, LS, FD, the VOR/ADF needles), and the
-two MCDUs on the front of the pedestal, where the A350 has its keyboards: their screens show the MCDU's pages and
-their keys type into it (a click on the screen opens the big MCDU, Y, to type on the keyboard). The information system (OIS) beside each pilot has tabs along its bottom: MAP is the A320's
+`src/cockpit3d.js`): the FCU in the middle of the glareshield (its knobs, buttons and number windows) and an EFIS panel
+before each pilot (the ND's MODE, RANGE, CSTR · WPT · VOR.D · NDB · ARPT, LS, FD, the VOR/ADF needles). The information system (OIS) beside each pilot has tabs along its bottom: MAP is the A320's
 navigation map (the airport map under 10 NM) with its own settings beside it, apart from the pilot's ND (RANGE − / +,
 ARC · ROSE · PLAN, AIRPORT, CSTR · WPT · VOR.D · NDB · ARPT, TERR, and = ND to take the ND's); T.O PERF, LDG PERF and
 CHECKLIST are the flight's papers. Until the pack has come, or with `?built`, the A350's painted FCU, EFIS and
@@ -235,8 +233,8 @@ keyboards stand in. Its walls, window frames, roof, floor, seats, side consoles 
 (`cockpits/A350-shell.bin`: "Airbus Cockpit Interior" by davidolaleye1, CC-BY-4.0, see `cockpits/README.md`), in the
 A350's colours; the side-sticks and tillers stand on its consoles before the pilots' knees.
 
-Every other panel of theirs is a plate of its own with a gap round it (`src/a350panels.js`: forty of them, laid out
-after photos of the real overhead, pedestal and dashboard), its four hundred buttons, guards, knobs and toggles 3D ones
+Every other panel of theirs is a plate of its own with a gap round it (`src/a350panels.js`: fifty of them, laid out
+after photos of the real overhead, pedestal and dashboard), its six hundred buttons, guards, knobs and toggles 3D ones
 that go down, open or turn when they are clicked (the wheel turns knobs). Those the A320 has too work the systems. The
 others do nothing yet, but they are remembered, ready for something to use them:
 
@@ -245,6 +243,22 @@ FG.buttons.on('ovh.fctl.prim-1', (s, id) => { /* s.on, s.at, s.n: latched, its p
 FG.buttons.state['ovh.fctl.prim-1']; FG.buttons.press('ovh.fctl.prim-1'); FG.buttons.list(); // '*' hears them all
 addEventListener('flightgame:button', (e) => e.detail.id);
 ```
+
+The pedestal, from the front (its state is `FG.a350`):
+- **The two screens in the middle:** the upper one has the engines and warnings on its left half and the systems on its
+  right; the lower one a flight page for each pilot. Click its tabs: FMS is the MCDU's pages (a click on a line's left or
+  right half is its line select key), SURV the transponder, altitude reporting, TCAS, the traffic shown and the terrain
+  warnings.
+- **A keyboard for each pilot (KCCU):** letters, numbers, ESC (clears what was typed), ENT and the pages DIR, PERF, INIT,
+  NAV AID, F-PLN, DEST, SEC INDEX, SURV, ATC COM; C/L MENU opens the checklist beside the pilot. The trackball or KBD
+  opens the pages large, to type on your own keyboard (Y).
+- **Three radio panels (RMP)** with their own screen. VHF: a right key takes a row's standby frequency to type (1 1 9 7
+  0 0), a left key makes it the active one. SQWK: four digits are the transponder's code, the bottom left key is IDENT.
+- **Engine masters, ENG START and the ECAM keys** (ENG, HYD, EL/AC … call their page, ALL goes through them), the thrust
+  levers between the keyboards (four on the A380).
+- **Behind them:** speed brake and flap levers, SURV (traffic ABV / BLW, transponder 1 / 2), the PULL & TURN parking brake,
+  the gravity gear extension under its frame, the lights, pitch and rudder trim, the cockpit door, the printer and the
+  handset.
 
 Each version keeps its own on the screens and on the overhead (0) and pedestal (9) pages (`src/panels.js` LAYOUTS;
 the built deck has them in 3D too):
@@ -342,7 +356,7 @@ CONFIG tests the take-off configuration.
   TCAS STBY / TA / TA/RA and the traffic shown (THRT, ALL, ABV, BLW). TCAS sees the game's own aircraft in the air
   round you: TRAFFIC on the ND, "traffic, traffic", and with TA/RA a CLIMB or DESCEND.
 - **ECAM control panel, the ATT HDG and AIR DATA switching, the displays' brightness** (UPPER and LOWER DISPLAY), the
-  ENG masters and MODE, the MCDUs (the A350's keyboards open them too), PARK BRK.
+  ENG masters and MODE, the MCDUs (on the A350 its keyboards' trackballs), PARK BRK.
 
 **The main panel:** each pilot's PFD and ND brightness and TERR ON ND (the terrain on that pilot's ND: red over
 2000 ft above, amber up to 500 ft below, green to 2000 ft below; never on PLAN or the airport map; the captain's is on

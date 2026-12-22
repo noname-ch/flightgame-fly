@@ -133,6 +133,7 @@
         if (f > 136.975) f = 118; if (f < 118) f = 136.975;
         r.stby = f; break;
       }
+      case 'rmpFreq': if (v >= 118 && v < 137) R.vhf[R.rmp[i].sel].stby = Math.round(v * 1000) / 1000; break; // (typed on the A350's radio panels)
       case 'rmpXfer': { const r = R.vhf[R.rmp[i].sel]; [r.act, r.stby] = [r.stby, r.act]; R.said = {}; break; }
       case 'xpdrDigit': { // i: the digit (0..3), v: +1 / -1
         const d = R.xpdr.code.split('').map(Number);

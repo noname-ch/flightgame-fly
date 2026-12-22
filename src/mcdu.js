@@ -80,6 +80,7 @@
   // ---------- keys ----------
   function key(k) {
     if (st.msg) { st.msg = null; }
+    if (k === 'ESC') { st.pad = ''; return; } // (the A350's keyboards)
     // CLR: rubs out the last letter; on an empty scratchpad it writes CLR (then a line select key deletes)
     if (k === 'CLR') { st.pad = st.pad === 'CLR' ? '' : st.pad ? st.pad.slice(0, -1) : 'CLR'; return; }
     if (st.pad === 'CLR') st.pad = '';

@@ -579,6 +579,14 @@ try {
         return { n: ids.length, own: new Set(ids).size, pressed: quiet.length, heard, bad };
       });
       if (b.n < 350 || b.own !== b.n || b.heard !== b.pressed || b.bad.length) errors.push(`A350 buttons: ${JSON.stringify(b)}`);
+      // the radio panels tune and set the transponder, a keyboard calls the lower screen's pages
+      const r = await evaluate(() => {
+        const press = (panel, keys) => { for (const k of keys) FG.buttons.press(`ped.${panel}.${k}`); }, R = FG.systems.S.radio;
+        press('rmp-1', ['page-vhf', 'r2', ...'119700', 'l2']); press('rmp-2', ['page-sqwk', ...'2156']); press('kccu-1', ['surv']);
+        const surv = FG.a350.mfd[0]; press('kccu-1', ['init', 'z', 'r', 'h', 'esc']);
+        return { vhf2: R.vhf.VHF2.act, code: R.xpdr.code, surv, mfd: FG.a350.mfd[0] };
+      });
+      if (r.vhf2 !== 119.7 || r.code !== '2156' || r.surv !== 'SURV' || r.mfd !== 'FMS') errors.push(`A350 pedestal: ${JSON.stringify(r)}`);
     }
     if (/^A3[34]/.test(type) && !d.fg) errors.push(`${type}: not FlightGear's deck`);
     if (d.fire !== (n4 ? 5 : 3)) errors.push(`${type}: ${d.fire} FIRE pushbuttons`);

@@ -6,7 +6,7 @@
 // vertices), the picture of all plates (WebP), what of it is lit (WebP). A vertex, 28 bytes, in the deck's own frame:
 // position 3 × f32 (m, x right, y ahead, z up from between the pilots' eyes), normal 3 × i8, flags u8 (1: it shows the
 // picture of its control's cap), place in the picture 2 × u16 (1/8 pixel), colour sRGB 3 × u8, 0, control i16 (-1:
-// none), 0 0; three make a triangle. The JSON says the rest: the plates of a deck with 2 and with 4 engines, their
+// none), 0 0; three make a triangle. The JSON says the rest (`go`: what a key does, `angs`: a selector's own angles, `lever`: which lever this is): the plates of a deck with 2 and with 4 engines, their
 // controls, their moving parts, and for each state of a pushbutton's lights how far its picture is moved.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -49,18 +49,18 @@ async function make() {
     cut.push({ w: W, h: H, src: a.states[0], sx: 0, sy: 0, put: (x, y) => { a.x = x; a.y = y; } });
     cs.forEach((c) => {
       const L = ['pb', 'lamp'].includes(c.k) ? c.raw() : null;
-      const which = c.k === 'fire' ? [1] : c.k === 'rp' || c.k === 'key' ? [2] : L ? [1, 2, 3].filter((s) => (!(s & 1) || (L[0] && L[0].t)) && (!(s & 2) || (L[1] && L[1].t))) : [];
+      const which = c.k === 'fire' ? [1] : c.k === 'rp' || (c.k === 'key' && (c.u || c.call || c.green || c.tcas)) ? [2] : L ? [1, 2, 3].filter((s) => (!(s & 1) || (L[0] && L[0].t)) && (!(s & 2) || (L[1] && L[1].t))) : [];
       c.moves = {};
       const sx = Math.max(0, Math.floor((c.x - c.w / 2) * k) - 2), sy = Math.max(0, Math.floor((c.y - c.h / 2) * k) - 2), w = Math.ceil(c.w * k) + 5, h = Math.ceil(c.h * k) + 5;
       for (const s of which) cut.push({ w, h, src: a.states[s], sx, sy, put: (x, y) => { c.moves[s] = [x - (a.x + sx), y - (a.y + sy)]; } });
     });
   }
   // the digits of the number windows, a row for each colour
-  const GL = '0123456789.VHF-', COL = ['#e9edf1', '#30d158', '#8d96a0', '#3ccfff', '#f2b35a'], GF = 48, gc = [0, 1].map(() => document.createElement('canvas'));
+  const GL = '0123456789.:-*<>ABCDEFGHIJKLMNOPQRSTUVWXYZ', COL = ['#e9edf1', '#30d158', '#8d96a0', '#3ccfff', '#f2b35a', '#0a0d10', '#8bc53f'], GF = 40, gc = [0, 1].map(() => document.createElement('canvas'));
   const font = `600 ${GF}px ui-monospace, monospace`; let adv = 0;
   { const x = gc[0].getContext('2d'); x.font = font; adv = Math.ceil(x.measureText('0').width); }
-  for (const c of gc) { c.width = (adv + 2) * GL.length; c.height = (GF + 8) * COL.length; const x = c.getContext('2d'); x.fillStyle = c === gc[0] ? '#05070a' : '#000'; x.fillRect(0, 0, c.width, c.height); x.font = font; x.textBaseline = 'middle'; x.textAlign = 'center';
-    COL.forEach((col, r) => { x.fillStyle = col; [...GL].forEach((ch, i) => x.fillText(ch, i * (adv + 2) + adv / 2 + 1, r * (GF + 8) + GF / 2 + 4)); }); }
+  for (const c of gc) { c.width = (adv + 2) * (GL.length + 1); c.height = (GF + 8) * COL.length; const x = c.getContext('2d'); x.fillStyle = c === gc[0] ? '#05070a' : '#000'; x.fillRect(0, 0, c.width, c.height); x.font = font; x.textBaseline = 'middle'; x.textAlign = 'center';
+    COL.forEach((col, r) => { const y = r * (GF + 8); if (r === 5) { x.fillStyle = COL[6]; x.fillRect(0, y, c.width, GF + 8); } x.fillStyle = COL[r]; x.fillRect(GL.length * (adv + 2), y, adv + 2, GF + 8); /* (dark on the green box; last a block of the colour) */ x.fillStyle = col; [...GL].forEach((ch, i) => x.fillText(ch, i * (adv + 2) + adv / 2 + 1, r * (GF + 8) + GF / 2 + 4)); }); }
   const glyphs = { chars: GL, adv, em: GF, cw: adv + 2, ch: GF + 8 };
   cut.push({ w: gc[0].width, h: gc[0].height, src: gc, sx: 0, sy: 0, put: (x, y) => { glyphs.x = x; glyphs.y = y; } });
 
@@ -101,7 +101,7 @@ async function make() {
       t.forEach(([x, y]) => push([X(x), Y(y), z], [0, 0, 1], (x * k) / W, 1 - (y * k) / H, [255, 255, 255], 1, i));
     });
     plates.push({ id: q.plate.id, w: q.plate.w, h: q.plate.h, m: a.m, verts: [n0, n - n0], parts, controls: cs.map((c) => ({
-      id: c.id, k: c.k, can: !!c.can, x: c.x, y: c.y, w: c.w || 0, h: c.h || 0, label: c.can ? c.label || c.tip() : '', guard: c.g != null, opts: c.opts || null, spring: !!c.spring, park: !!c.park,
+      id: c.id, k: c.k, can: !!c.can, what: c.what || null, go: c.go || null, angs: c.angs || null, lever: c.lever || null, x: c.x, y: c.y, w: c.w || 0, h: c.h || 0, label: c.can ? String(c.label2 || c.label || c.tip()).replace('\n', ' ') : '', guard: c.g != null, opts: c.opts || null, spring: !!c.spring, park: !!c.park,
       use: c.use || null, up: c.up || 0, rmp: c.rmp ?? null, tex: c.moves || {},
     })) });
   }
