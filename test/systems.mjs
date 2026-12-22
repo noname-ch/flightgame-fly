@@ -558,7 +558,7 @@ try {
     await waitFor(() => FG.pilot.active && !FG.pilot.state.loading, 20000, `the ${type} to be ready`);
     await evaluate(() => { FG.pilot.state.cam = 'cockpit'; FG.view3d.pilotCam('cockpit'); });
     const n4 = /^A34/.test(type), want = DECK[type] + (n4 ? 4 : 2);
-    await waitFor((want) => FG.cockpit3d.pit && FG.cockpit3d.pit.kind + FG.cockpit3d.pit.nEng === want, 20000, `the ${type}'s deck`, want);
+    await waitFor((want) => { FG.view3d.map.triggerRepaint(); const p = FG.cockpit3d.pit; return p && p.kind + p.nEng === want && (!/^a3[34]/.test(p.kind) || !!p.fg); }, 60000, `the ${type}'s deck`, want);
     // (its own panels: the overhead page's, src/panels.js; the 3D deck is FlightGear's A320 one for the A320s, A330s and A340s)
     const d = await evaluate(async (n4) => {
       const pit = FG.cockpit3d.pit, pn = await import(new URL('src/panels.js', location.href).href);
@@ -586,6 +586,23 @@ try {
         const surv = FG.a350.mfd[0]; press('kccu-1', ['init', 'z', 'r', 'h', 'esc']);
         return { vhf2: R.vhf.VHF2.act, code: R.xpdr.code, surv, mfd: FG.a350.mfd[0] };
       });
+      // the front panels: the FCU's and EFIS panels' knobs turn, push and pull, the auto brake selector and the gear lever move
+      const f = await evaluate(() => {
+        const P = FG.cockpit3d.pit.plates, F = FG.fmgc.F, s = FG.pilot.state, out = [];
+        const does = (id, o, want, what) => { const c = P.flatMap((p) => p.panel.controls).find((q) => q.id === id); if (!c) return out.push(`${id}: not there`); c.click({ button: 0, fx: 0, fy: 0, ...o }); const w = want(); if (w !== true) out.push(`${id} ${JSON.stringify(o)}: ${what} (${JSON.stringify(w)})`); };
+        const W = () => FG.fcu.windows(); let was = null;
+        does('gs.fcu.hdg', { button: 2 }, () => W().hdg != null && !W().hdgMgd || W(), 'heading not selected'); was = +W().hdg;
+        does('gs.fcu.hdg', { wheel: 1 }, () => (+W().hdg - was + 360) % 360 === 1 || W(), 'one degree more');
+        was = +W().alt; does('gs.fcu.alt', { wheel: 1 }, () => +W().alt > was || W(), 'higher');
+        was = F.fd; does('gs.fcu.fd', {}, () => F.fd !== was || F.fd, 'the flight directors'); does('gs.fcu.fd', {}, () => F.fd === was || F.fd, 'and back');
+        was = F.nds[0].range; does('gs.efis-1.nd-range', { wheel: 1 }, () => F.nds[0].range !== was || F.nds[0], 'the range');
+        was = F.nds[1].mode; does('gs.efis-2.nd-mode', { wheel: -1 }, () => F.nds[1].mode !== was || F.nds[1], 'the mode');
+        does('gs.efis-1.cstr', {}, () => F.nds[0].opt === 'CSTR' || F.nds[0], 'CSTR');
+        does('gs.efis-1.baro', { button: 2 }, () => FG.a350.baro[0].std || FG.a350.baro, 'STD'); does('gs.efis-1.baro', {}, () => !FG.a350.baro[0].std || FG.a350.baro, 'QNH');
+        does('main.brakes.auto-brk', { wheel: 1 }, () => F.abrk !== null || F.abrk, 'the auto brake');
+        return out;
+      });
+      if (f.length) errors.push(`A350 front panels: ${f.join('; ')}`);
       // the cabin: the tablet's apps open and draw, an event and its repair work, the side window's crank turns
       await waitFor(() => { FG.view3d.map.triggerRepaint(); return !!FG.cockpit3d.pit.cabin; }, 60000, 'the A350\'s cabin');
       const c = await evaluate(() => {

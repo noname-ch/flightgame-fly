@@ -56,7 +56,7 @@ async function make() {
     });
   }
   // the digits of the number windows, a row for each colour
-  const GL = '0123456789.:-*<>ABCDEFGHIJKLMNOPQRSTUVWXYZ', COL = ['#e9edf1', '#30d158', '#8d96a0', '#3ccfff', '#f2b35a', '#0a0d10', '#8bc53f'], GF = 40, gc = [0, 1].map(() => document.createElement('canvas'));
+  const GL = '0123456789.:-*<>ABCDEFGHIJKLMNOPQRSTUVWXYZ+/otd•', COL = ['#e9edf1', '#30d158', '#8d96a0', '#3ccfff', '#f2b35a', '#0a0d10', '#8bc53f'], GF = 40, gc = [0, 1].map(() => document.createElement('canvas'));
   const font = `600 ${GF}px ui-monospace, monospace`; let adv = 0;
   { const x = gc[0].getContext('2d'); x.font = font; adv = Math.ceil(x.measureText('0').width); }
   for (const c of gc) { c.width = (adv + 2) * (GL.length + 1); c.height = (GF + 8) * COL.length; const x = c.getContext('2d'); x.fillStyle = c === gc[0] ? '#05070a' : '#000'; x.fillRect(0, 0, c.width, c.height); x.font = font; x.textBaseline = 'middle'; x.textAlign = 'center';
@@ -102,7 +102,7 @@ async function make() {
     });
     plates.push({ id: q.plate.id, w: q.plate.w, h: q.plate.h, m: a.m, verts: [n0, n - n0], parts, controls: cs.map((c) => ({
       id: c.id, k: c.k, can: !!c.can, what: c.what || null, go: c.go || null, angs: c.angs || null, lever: c.lever || null, x: c.x, y: c.y, w: c.w || 0, h: c.h || 0, label: c.can ? String(c.label2 || c.label || c.tip()).replace('\n', ' ') : '', guard: c.g != null, opts: c.opts || null, spring: !!c.spring, park: !!c.park,
-      use: c.use || null, up: c.up || 0, rmp: c.rmp ?? null, tex: c.moves || {},
+      use: c.use || null, up: c.up || 0, rmp: c.rmp ?? null, lcd: c.lcd || null, abrk: !!c.abrk, tex: c.moves || {},
     })) });
   }
   const blob = (c) => new Promise((r) => c.toBlob(r, 'image/webp', 1));

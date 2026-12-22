@@ -223,13 +223,16 @@ are drawn on its six screens and its standby instrument. Until the pack has come
 address, they fly with the deck built here from the panel modules (six square screens: FMA + PFD, ND, the E/WD over
 the SD, ND, PFD; the MCDUs on the pedestal). Drag to look round; look up and to the right for the overhead panel.
 
-The A350s and the A380 keep their own deck, with the A320's real 3D modules from that pack in it (`graft` in
-`src/cockpit3d.js`): the FCU in the middle of the glareshield (its knobs, buttons and number windows) and an EFIS panel
-before each pilot (the ND's MODE, RANGE, CSTR · WPT · VOR.D · NDB · ARPT, LS, FD, the VOR/ADF needles). The information system (OIS) beside each pilot has tabs along its bottom: MAP is the A320's
+The A350s and the A380 have their own deck. In front, laid out after photos of the real one: the FCU in the middle of
+the glareshield (SPD, HDG, ALT and V/S knobs under two number windows; AP1, AP2, A/THR, LOC, ALT, APPR, FD, SPD/MACH,
+HDG V/S · TRK FPA), an EFIS panel before each pilot (BARO with its window, the ND's MODE and RANGE, CSTR · WPT · VOR.D ·
+NDB · ARPT, the VOR/ADF needles, LS), the warning lights, sidestick priority and chrono at its ends, a screwed frame round
+each of the six screens, and between them the source selectors, the auto brake and brake fan panel and the gear lever; by
+the lower screen the standby instrument. The wheel turns a knob, a click pushes it, a right-click pulls it. The
+information system (OIS) beside each pilot has tabs along its bottom: MAP is the A320's
 navigation map (the airport map under 10 NM) with its own settings beside it, apart from the pilot's ND (RANGE − / +,
 ARC · ROSE · PLAN, AIRPORT, CSTR · WPT · VOR.D · NDB · ARPT, TERR, and = ND to take the ND's); T.O PERF, LDG PERF and
-CHECKLIST are the flight's papers. Until the pack has come, or with `?built`, the A350's painted FCU, EFIS and
-keyboards stand in.
+CHECKLIST are the flight's papers. Until its cabin has come, or with `?built`, a simple deck stands in.
 
 Round the dashboard stands its cabin (`src/a350cabin.js`, `cockpits/A350-cabin.bin`, made by
 `tools/build_a350_cabin.py`): the walls, windows, consoles, carpet, the seats with their cloth, stitching and belts, and
@@ -249,8 +252,8 @@ system with a home screen and apps, worked with the mouse or a finger:
 - **Checklists** that tick themselves, **Cameras** (the seats' views and the ones outside), **Cabin** (signs, lights, the
   windows, the crew's call), **Settings** (brightness, light or dark pages, wallpaper, surprise failures).
 
-Every other panel of theirs is a plate of its own with a gap round it (`src/a350panels.js`: fifty of them, laid out
-after photos of the real overhead, pedestal and dashboard), its six hundred buttons, guards, knobs and toggles 3D ones
+Every panel of theirs is a plate of its own with a gap round it and its screws (`src/a350panels.js`: sixty of them, laid
+out after photos of the real overhead, pedestal, glareshield and dashboard), its eight hundred buttons, guards, knobs and toggles 3D ones
 that go down, open or turn when they are clicked (the wheel turns knobs). Those the A320 has too work the systems. The
 others do nothing yet, but they are remembered, ready for something to use them:
 

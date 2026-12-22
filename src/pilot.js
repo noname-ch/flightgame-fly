@@ -2451,7 +2451,7 @@
       c.fillStyle = '#9aa4b2'; c.fillText(`BRK ${side}`, x, H * 0.70);
     }
     c.fillStyle = s.parking ? '#ffb000' : '#30d158';
-    c.fillText(s.parking ? 'PARK BRK ON' : s.brake > 0.05 ? 'BRAKES' : 'AUTO BRK', W / 2, H * 0.59);
+    c.fillText(s.parking ? 'PARK BRK ON' : s.brake > 0.05 ? 'BRAKES' : 'AUTO BRK', W / 2, H * (W < H * 1.1 ? 0.755 : 0.59)); // (under the two boxes where the page is narrow: the A350's)
     // spoilers and flaps
     c.fillStyle = '#e8eef8'; c.fillText('SPLRS', W * 0.16, H * 0.82);
     for (let i = 0; i < 6; i++) {

@@ -2,7 +2,8 @@
 //   - 'a350' (A350s, A380): the real flight deck, measured from photos (buildA350, the A350 numbers): its six windows,
 //     the glareshield raised over the FCU and EFIS panels, five landscape screens across (information system outboard,
 //     PFD + ND in front of each pilot, the engine and warning display in the middle), the systems display laid back on
-//     the pedestal, the A320's 3D FCU, EFIS panels and MCDUs in it. Until the packs have come, a simple one (build);
+//     the pedestal; every panel, the FCU and the screens' frames too, a plate of its own (src/a350panels.js). Until its
+//     cabin has come, a simple one (build);
 //   - the A320s, A330s and A340s: FlightGear's real A320-family flight deck (cockpits/A320-family.fgck, played by
 //     src/fgdeck.js: buildFg, fgSync, fgLight below), once its pack has come; until then, or with ?built, these:
 //   - 'a320' (A320): a narrower deck with the A320 family's six square screens (PFD, ND, the E/WD over the SD in the
@@ -519,7 +520,7 @@ function build(kind, nEng, graftOn = false, shell = null) {
 }
 
 // ---------- the A350's real flight deck ----------
-// Its dashboard as measured from photos of the real one, with the A320's 3D FCU, EFIS panels and MCDUs in it (graft)
+// Its dashboard as measured from photos of the real one, every panel a plate with its buttons (src/a350panels.js),
 // inside its real windows and walls (cockpits/A350-shell.bin: tools/build_a350_windows.py, which says how all of this
 // was measured and how well it fits). Metres, in this file's frame; the right side's, the left is its mirror image.
 const A350 = {
@@ -595,45 +596,40 @@ export function buildA350(nEng, cab) {
   const mounts = {};
   const mount = (name, g, w, h) => { const o = new THREE.Group(); o.position.set(-w / 2, h / 2, 0.002); g.add(o); mounts[name] = o; const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.gap); q.position.z = 0.0015; g.add(q); };
   const screen = (g, w, h, k, px, side) => {
-    g.add(box(w + 0.018, h + 0.022, 0.012, M.bezel, 0, 0, 0.002)); g.add(box(w + 0.004, h + 0.004, 0.0125, M.dark, 0, 0, 0.0025));
+    // (its frame is a plate's: src/a350panels.js)
     const cv = canvas(px, Math.round(px * h / w)), tex = texture(cv);
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); f.position.z = 0.0092; g.add(f);
-    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.15, transparent: true, opacity: 0.12, depthWrite: false })); sheen.position.z = 0.0099; g.add(sheen);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); f.position.z = 0.0068; g.add(f);
+    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.15, transparent: true, opacity: 0.12, depthWrite: false })); sheen.position.z = 0.0074; g.add(sheen);
     screens.push({ kind: k, cv, ctx: cv.getContext('2d'), tex, side });
     if (k.startsWith('ois') || k === 'mfd') { f.userData.panel = k === 'mfd' ? mfdPanel(cv) : oisPanel(side, cv); clickables.push(f); }
   };
   const [W, H] = G.du, vMid = (G.panel.top - G.panel.z) / Math.cos(Math.atan(G.lean)), uO = G.wing.from + G.wing.du;
-  screen(onPanel(-uO, vMid), W, H, 'ois-c', 1024, 0);
-  screen(onPanel(-G.duX, vMid), W, H, 'pfdnd-c', 1024, 0);
-  screen(onPanel(0, vMid), W, H, 'ewdsd', 1024, 0);
-  screen(onPanel(G.duX, vMid), W, H, 'pfdnd-f', 1024, 1);
-  screen(onPanel(uO, vMid), W, H, 'ois-f', 1024, 1);
-  screen(onLow(0, 0), W, H, 'mfd', 1024, 0);
+  // the six display units, a frame round each (its corner: `above` over the glass's middle)
+  const du = (k, g, above, w = 0.347) => { const o = new THREE.Group(); o.position.set(-w / 2, above, 0); g.add(o); mounts[`du${k}`] = o; return g; };
+  screen(du(0, onPanel(-uO, vMid), 0.1235), W, H, 'ois-c', 1024, 0);
+  screen(du(1, onPanel(-G.duX, vMid), 0.1235), W, H, 'pfdnd-c', 1024, 0);
+  screen(du(2, onPanel(0, vMid), 0.1235), W, H, 'ewdsd', 1024, 0);
+  screen(du(3, onPanel(G.duX, vMid), 0.1235), W, H, 'pfdnd-f', 1024, 1);
+  screen(du(4, onPanel(uO, vMid), 0.1235), W, H, 'ois-f', 1024, 1);
+  screen(du(5, onLow(0, 0), 0.1125, 0.349), W, H, 'mfd', 1024, 0);
   screen(onLow(G.sfd.u, G.sfd.v - H / 2), G.sfd.s, G.sfd.s, 'isis', 256, 0);
-  // the strips either side of the middle screen, and the pilots' own knobs at the panel's ends
-  const strip = (G.duX - W) / 1;
-  mount('stripL', onPanel(-G.duX / 2, vMid), 0.092, 0.205);
-  mount('stripR', onPanel(G.duX / 2, vMid), 0.092, 0.205);
-  for (const s of [-1, 1]) mount(s < 0 ? 'sideL' : 'sideR', onPanel(s * (uO + W / 2 + 0.054), vMid), 0.076, 0.205);
-  // the glareshield's ends beside the EFIS panels: 56.5 cm along the face, from its bottom edge up to the lip
+  { const o = new THREE.Group(); o.position.set(-0.310, 0.115, 0.002); onLow(0, 0).add(o); mounts.low = o; }
+  // the strips either side of the middle screen, the panels at the ends: as high as the screens' frames, their tops in line
+  const lift = (n) => { mounts[n].position.z = 0.0052; }, vs = vMid - 0.0055;
+  for (const [n, u] of [['stripL', -G.duX / 2], ['stripR', G.duX / 2]]) { mount(n, onPanel(u, vs), 0.068, 0.236); lift(n); }
+  for (const s of [-1, 1]) { const n = s < 0 ? 'sideL' : 'sideR'; mount(n, onPanel(s * (G.wing.from + 0.398), vs), 0.090, 0.236); lift(n); }
+  // the glareshield's face: its middle (60 cm, from 4 mm over the face's top), and its ends beside that, 56.5 cm along
+  // the face, from its bottom edge up to the lip
+  {
+    const up = [0, F.top[0] - F.bot[0], F.top[1] - F.bot[1]], o = new THREE.Group();
+    o.position.set(-0.3, 0.0463, 0.002); onFace([0, (F.top[0] + F.bot[0]) / 2, (F.top[1] + F.bot[1]) / 2], [1, 0, 0], up).add(o); mounts.gsM = o;
+  }
   for (const s of [-1, 1]) {
     const a = faceBot(s * 0.292), b = faceBot(s * 0.850), d = V3(b).sub(V3(a)).multiplyScalar(s), up = [0, F.top[0] - F.bot[0], F.top[1] - F.bot[1]];
     const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + up[1] / 2, a[2] + up[2] / 2], g = onFace(c, d.toArray(), up), o = new THREE.Group();
     o.position.set(-0.2825, 0.041, 0.002); g.add(o); mounts[s < 0 ? 'gsL' : 'gsR'] = o;
   }
-  // the gear lever: in the right strip's lower half
-  const gear = onPanel(G.duX / 2, vMid + 0.052);
-  {
-    const k = new THREE.Group(); k.scale.setScalar(0.5); k.position.z = 0.004; gear.add(k);
-    const base = box(0.10, 0.19, 0.012, M.bezel, 0, 0, 0); k.add(base);
-    k.add(box(0.018, 0.16, 0.004, std(0x000000), 0, 0, 0.007));
-    const arm = new THREE.Group(); arm.position.set(0, 0, 0.008); k.add(arm);
-    arm.add(box(0.014, 0.014, 0.07, M.metal, 0, 0, 0.035));
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 18), std(0xdadfe4, { roughness: 0.5 })); wheel.rotation.z = Math.PI / 2; wheel.position.set(0, 0, 0.075); arm.add(wheel);
-    for (const m of [base, wheel]) { m.userData.click = { tip: 'Landing gear lever (G)', click: gearLever }; clickables.push(m); }
-    gear.userData.arm = arm; gear.userData.tris = [];
-    for (const [dx, dy] of [[0.034, 0.075], [0.026, 0.055], [0.042, 0.055]]) { const t = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3), new THREE.MeshBasicMaterial({ color: 0x1fd15a, toneMapped: false })); t.position.set(dx, dy, 0.007); t.rotation.z = -Math.PI / 2; k.add(t); gear.userData.tris.push(t); }
-  }
+  if (FG.a350) FG.a350.gear = gearLever; // (the lever on its plate)
 
   // ----- the pedestal -----
   const Q = G.ped;
@@ -682,13 +678,7 @@ export function buildA350(nEng, cab) {
   const flood = new THREE.PointLight(0xfff0d8, 0, 1.6, 1.2); flood.position.set(0, 0.60, F.bot[1] - 0.03);
   root.add(hemi, sun, sun.target, amb, dome, flood);
   const scene = new THREE.Scene(); scene.add(root);
-  const rise = (Q.fore[0][2] - Q.fore[1][2]) / (Q.fore[0][1] - Q.fore[1][1]);
-  // where the A320's modules go: the EFIS panels right beside the FCU (56 cm together, as the A350's own), on the face;
-  // the MCDUs on the pedestal either side of the thrust levers (only without the A350's plates, which bring its keyboards)
-  const place = (mod) => (mod.ped
-    ? { pos: [Math.sign(mod.at) * G.mcdu.x, G.mcdu.y, pedZ(G.mcdu.y) + 0.010], tilt: Math.atan(rise) - A320_MCDU.tilt }
-    : { pos: [Math.sign(mod.at) * 0.204, (F.top[0] + F.bot[0]) / 2 - 0.012, (F.top[1] + F.bot[1]) / 2 - 0.004], tilt: 0 });
-  return { kind, nEng, eyeX: D.EYE_X, D, shell: true, cabin: C, scene, root, screens, gear, levers, sticks: [], lit, panels, plates, clickables, wipers, hemi, sun, amb, dome, flood, at: { place } };
+  return { kind, nEng, eyeX: D.EYE_X, D, shell: true, cabin: C, scene, root, screens, levers, sticks: [], lit, panels, plates, clickables, wipers, hemi, sun, amb, dome, flood };
 }
 
 // ---------- the real A320-family flight deck (FlightGear's, src/fgdeck.js) ----------
@@ -722,7 +712,7 @@ const graftKind = (kind) => kind === 'a350' && !fg.failed && !/[?&]built\b/.test
 function fgLoad() {
   if (fg.loading) return;
   fg.loading = import(`./fgdeck.js${V}`).then(async (m) => { fg.Deck = m.Deck; fg.pack = await m.load(FG_PACK); })
-    .then(() => { for (const k of Object.keys(pits)) if ((fgKind(pits[k].kind) || graftKind(pits[k].kind)) && !pits[k].fg) delete pits[k]; if (FG.view3d && FG.view3d.map) FG.view3d.map.triggerRepaint(); })
+    .then(() => { for (const k of Object.keys(pits)) if ((fgKind(pits[k].kind) || graftKind(pits[k].kind)) && !pits[k].fg && !pits[k].cabin) delete pits[k]; if (FG.view3d && FG.view3d.map) FG.view3d.map.triggerRepaint(); })
     .catch((e) => { fg.failed = true; console.warn('the A320 family\'s flight deck (FlightGear) did not load:', e); });
 }
 // how bright a lamp the model lights (its emission colour × this)
@@ -866,9 +856,9 @@ function paintMcdus(now) {
 }
 
 // ---------- the A320's modules in the A350 ----------
-// The A350 deck built above, with FlightGear's A320 modules (its real 3D FCU, the two EFIS control panels, the
+// The simple A350 deck (build), when its cabin can't be had, with FlightGear's A320 modules (its real 3D FCU, the two EFIS control panels, the
 // two MCDUs) cut out of the pack and put where the A350 has them: the FCU in the middle of the glareshield, each EFIS
-// panel before its pilot (MASTER WARN / CAUT stay the A350's own, outboard of them), the MCDUs on the front of the pedestal, only when its plates (src/a350panels.js, with its own keyboards) aren't there. They work as in the A320s (fgSync: the FCU's
+// panel before its pilot (MASTER WARN / CAUT stay the A350's own, outboard of them), the MCDUs on the front of the pedestal. They work as in the A320s (fgSync: the FCU's
 // knobs and windows, the EFIS's ND mode, range, options, LS, FD, needles; the MCDUs' pages and keys).
 // Each module: its box in pack space (a triangle is taken when all its corners are in it), where its middle goes in
 // the A350 (x across; on the glareshield's curve or the pedestal's slope) and the module's own tilt.
@@ -916,17 +906,13 @@ function graft(p) {
   const A = p.at;
   let fcuTxt = null;
   for (const mod of GRAFT) {
-    if (mod.ped && p.plates) continue; // (the A350's own keyboards instead)
     const [x0, x1] = mod.box, [y0, y1, z0, z1] = mod.ped ? MCDU_BOX : GLARE_BOX, e = 0.004;
     const inBox = (x, y, z) => x >= x0 - e && x <= x1 + e && y >= y0 - e && y <= y1 + e && z >= z0 - e && z <= z1 + e;
     // the module: pack space about its own middle, turned and put in place
     const g = new THREE.Group();
     const mid = new THREE.Vector3((x0 + x1) / 2, mod.ped ? A320_MCDU.y : A320_FACE.y, mod.ped ? A320_MCDU.z : A320_FACE.z);
     const inner = new THREE.Group(); inner.position.copy(mid).negate(); g.add(inner);
-    if (A.place) {
-      // (the A350's measured deck says where: buildA350)
-      const at = A.place(mod); g.position.set(...at.pos); g.rotation.x = at.tilt;
-    } else if (mod.ped) {
+    if (mod.ped) {
       // on the pedestal's slope (from under the main panel up towards the seats), turned from the A320's lean to it
       const pd = A.ped, bot = A.P.bot + 0.02, slope = Math.atan2(pd.top - bot, pd.front - pd.slope);
       const y = pd.slope + (pd.front - pd.slope) * 0.45, z = pd.top - (pd.top - bot) * 0.45;
@@ -2029,10 +2015,12 @@ function poseControls(st) {
     s.grip.rotation.x = ease(s.grip.rotation.x, 0.25 * pitch, 0.4); // (pulled back: nose up)
     s.grip.rotation.y = ease(s.grip.rotation.y, 0.25 * roll, 0.4);
   }
+  const gr = st.gear ?? 1;
+  if (!pit.gear) { /* (the A350's: its plate's) */ } else {
   const gArm = pit.gear.userData.arm;
   gArm.position.y = ease(gArm.position.y, st.gearDown ? -0.06 : 0.06, 0.25);
-  const gr = st.gear ?? 1;
   for (const t of pit.gear.userData.tris) t.material.color.set(gr > 0.99 ? 0x1fd15a : gr > 0.01 ? 0xff3b30 : 0x1a1c1f);
+  }
   // the wipers sweep in from their foot (about 75°) and back
   const sys = SYS();
   pit.wipers.forEach((w, i) => {
@@ -2110,6 +2098,8 @@ function hook() {
     const h = pick(ev);
     if (act(h, { button: 0, shift: ev.shiftKey })) ev.stopPropagation();
     else if (!h && leaning != null && shown()) { ev.stopPropagation(); lean(null); } // (beside the tablet: back in the seat)
+    // (beside the controls: nothing happens; the map would take it as a click on the ground and leave the cockpit)
+    else if (shown() && !(FG.photo && FG.photo.active) && !(FG.ui && FG.ui.buildMode)) ev.stopPropagation();
   }, true);
   box.addEventListener('contextmenu', (ev) => {
     const h = pick(ev);
@@ -2189,12 +2179,12 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   const kind = kindOf(P.type) || 'a350', nEng = (P.state.spec && P.state.spec.engines) || 2;
   // (the A320s, A330s and A340s: FlightGear's real deck once its pack has come, the deck built here until then)
   const real = fgKind(kind), grafted = graftKind(kind), shelled = shellKind(kind);
-  if ((real || grafted) && !fg.pack) fgLoad();
+  if ((real || (grafted && !shelled)) && !fg.pack) fgLoad();
   if (shelled && !cabin.data) shellLoad();
-  // (the A350's real deck needs both: the A320's modules and its own windows and walls; until then the simple one)
-  const shell = shelled && grafted && fg.pack ? cabin.data : null;
-  const key = `${real && fg.pack ? 'fg-' : grafted && fg.pack ? 'g-' : ''}${shell ? 's-' : ''}${kind}${nEng}`;
-  if (!pits[key]) pits[key] = real && fg.pack ? buildFg(kind, nEng) : grafted && fg.pack ? graft(shell ? buildA350(nEng, shell) : build(kind, nEng, true)) : build(kind, nEng);
+  // (the A350's real deck needs its cabin; without it the simple one, with the A320's modules)
+  const shell = shelled ? cabin.data : null;
+  const key = `${real && fg.pack ? 'fg-' : shell ? 's-' : grafted && fg.pack ? 'g-' : ''}${kind}${nEng}`;
+  if (!pits[key]) pits[key] = real && fg.pack ? buildFg(kind, nEng) : shell ? buildA350(nEng, shell) : grafted && fg.pack ? graft(build(kind, nEng, true)) : build(kind, nEng);
   const was = pit;
   pit = pits[key];
   useDeck(kind);
@@ -2235,7 +2225,8 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   pit.dome.intensity = L ? { OFF: 0, DIM: 1.2, BRT: 3.2 }[L.dome] : 2.5 * (1 - d);
   pit.flood.intensity = L ? 2.2 * L.flood : 0;
   const glow = (0.15 + 0.85 * (1 - d)) * (L ? 0.15 + 0.85 * L.integ : 1);
-  for (const m of pit.lit) m.emissive.setScalar(glow * 0.9);
+  // (the A350's plates: by day too their windows and lights shine, their lettering is white)
+  for (const m of pit.lit) m.emissive.setScalar(pit.cabin ? Math.max(glow * 0.9, 0.42) : glow * 0.9);
   if (pit.fg) fgLight(d);
   // camera: the captain's eye, looking a little down the nose, turned with the head
   const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;

@@ -450,6 +450,16 @@ def dashboard():
     ez = L['end'][2] - 0.012
     grid(A([[(0.850, F['endY'] + 0.004, ez), (0.99, 0.60, ez)], [(0.850, F['endY'] + 0.004, F['bot'][1]), (0.99, 0.60, F['bot'][1])], [pan(u_of(0.85), 0), pan(ue, 0)]]), hexc(0x17191c), PLASTIC, toward=(0, -0.3, -0.1))
     rbox((0.565, 0.88, -0.405), (1.13, 0.012, 0.15), 0.004, hexc(0x101113), PLASTIC)  # (behind the shield: no daylight under it)
+    # under the pilots' screens the folding table, put away: its case with three flaps, the handle to pull it out by
+    rbox((0.420, 0.762, -0.630), (0.334, 0.120, 0.056), 0.006, hexc(0x131518), PLASTIC)
+    for x, w in ((0.314, 0.104), (0.420, 0.100), (0.526, 0.104)):
+        rbox((x, 0.7005, -0.630), (w, 0.006, 0.040), 0.0025, hexc(0x24272c), PLASTIC); rbox((x, 0.6965, -0.617), (w * 0.55, 0.004, 0.005), 0.0015, hexc(0x33383e), METAL)
+    rbox((0.322, 0.690, -0.664), (0.120, 0.060, 0.008), 0.003, hexc(0x3b4148), METAL); rbox((0.522, 0.690, -0.664), (0.116, 0.060, 0.008), 0.003, hexc(0x24272c), PLASTIC)
+    rbox((0.426, 0.676, -0.664), (0.092, 0.064, 0.036), 0.007, hexc(0x2b2f35), PLASTIC); rbox((0.426, 0.6435, -0.662), (0.070, 0.004, 0.016), 0.0018, hexc(0x15171a), PLASTIC)
+    # the lights under the glareshield: a frosted glass in its frame each
+    t = math.radians(-24); Rl = A([[1, 0, 0], [0, math.cos(t), -math.sin(t)], [0, math.sin(t), math.cos(t)]])
+    for x in (0.17, 0.36, 0.52, 0.74):
+        rbox((x, 0.622, -0.2735), (0.058, 0.020, 0.006), 0.0025, hexc(0x30353b), PLASTIC, R=Rl); rbox((x, 0.6205, -0.2765), (0.046, 0.011, 0.003), 0.0014, hexc(0x8d8a80), PLASTIC, R=Rl)
     # the pedestal's front, under the lower screen, and its sides down to the floor
     a, b, c = G['ped']['slope'] + [G['ped']['fore0']]
     for p, q in ((a, b), (b, c)): grid(A([[(0, p[1], p[2]), p], [(0, q[1], q[2]), q]]), PANEL, PLASTIC, toward=(0, -0.3, -0.1))
