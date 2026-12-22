@@ -2302,7 +2302,7 @@ const seatTo = { x: null, back: 0, up: 0, yaw: 0, pitch: 0, t: 0 };
 const stationX = (st) => (st === 'C' ? D.EYE_X : st === 'F' ? -D.EYE_X : 0);
 // Leaning over to a tablet (0 the captain's, 1 the first officer's; null: back in the seat): so close that it fills the view.
 let leaning = null;
-const TABLET = { at: [1.045, 0.420, -0.345], w: 0.262, h: 0.186 };
+const TABLET = { at: [1.006, 0.388, -0.354], w: 0.262, h: 0.186 };
 function lean(side) {
   if (side == null) { if (leaning != null) { leaning = null; at.rear = false; goTo(VIEWS[at.r][at.c]); } return; }
   if (!pit || !pit.cabin) return;

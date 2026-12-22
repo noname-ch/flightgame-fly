@@ -449,6 +449,7 @@ def dashboard():
     grid(A([[pan(u, v1) for u in (0, W['frm'], ue)], [pan(u, v1) + [0, 0.22, -0.02] for u in (0, W['frm'], ue)]]), hexc(0x101113), PLASTIC, toward=(0, 0.3, -1.2))
     ez = L['end'][2] - 0.012
     grid(A([[(0.850, F['endY'] + 0.004, ez), (0.99, 0.60, ez)], [(0.850, F['endY'] + 0.004, F['bot'][1]), (0.99, 0.60, F['bot'][1])], [pan(u_of(0.85), 0), pan(ue, 0)]]), hexc(0x17191c), PLASTIC, toward=(0, -0.3, -0.1))
+    rbox((0.565, 0.88, -0.405), (1.13, 0.012, 0.15), 0.004, hexc(0x101113), PLASTIC)  # (behind the shield: no daylight under it)
     # the pedestal's front, under the lower screen, and its sides down to the floor
     a, b, c = G['ped']['slope'] + [G['ped']['fore0']]
     for p, q in ((a, b), (b, c)): grid(A([[(0, p[1], p[2]), p], [(0, q[1], q[2]), q]]), PANEL, PLASTIC, toward=(0, -0.3, -0.1))
@@ -639,12 +640,17 @@ def side_window():
     inn = lambda k: flat + to / l * k
     front, rear = 0.004, -0.018
     rows = [inn(-0.003) + n * rear, inn(-0.003) + n * front, inn(0.002) + n * (front + 0.006), inn(0.024) + n * (front + 0.006), inn(0.030) + n * front, inn(0.030) + n * rear]
-    grid(np.stack(rows), hexc(0x2a2e33), BLACK, closed=(False, True), toward=mid + n * 0.6, fine=0.01)
+    face = np.cross(rows[3] - rows[2], np.roll(e, -1, 0) - e).sum(0) @ n  # (the way round that has its front face look in)
+    grid(np.stack(rows), hexc(0x2a2e33), BLACK, closed=(False, True), flip=bool(face < 0), fine=0.01)
+    # what it sits in: a rim on the wall round the opening and its depth outward (no daylight between the wall and the pane)
+    part('static'); lip = lambda k, h: e + to / l * k + n * h
+    grid(np.stack([lip(-0.027, -0.004), lip(-0.026, 0.006), lip(-0.008, 0.007), inn(-0.0045) + n * 0.003, inn(-0.0045) + n * -0.050]), hexc(0x24282d), BLACK, closed=(False, True), flip=bool(face < 0), fine=0.01)
+    part('pane', piv=mid)
     g = inn(0.030) + n * -0.006; ctr = np.broadcast_to(g.mean(0), g.shape)
     P = np.stack([ctr, g, np.roll(g, -1, 0)], 1); P = P if np.cross(P[0, 1] - P[0, 0], P[0, 2] - P[0, 0]) @ n > 0 else P[:, ::-1]
     emit(P, np.broadcast_to(n, P.shape), boxuv(P, np.broadcast_to(n, P.shape), 0.12), hexc(0xbcd2de), GLASS, 9)
-    # a grip on its front bar
-    k = 40 if W1[8, 1] > 0 else 0; k = int(np.argmin(np.linalg.norm(flat - A([0.95, 0.46, -0.145]), axis=1))); a, b = inn(0.014)[k - 4] + n * 0.010, inn(0.014)[k + 4] + n * 0.010
+    # a grip on its front bar, clear above the tablet's corner (seen from close by it hid the corner)
+    k = int(np.argmin(np.linalg.norm(flat - A([0.90, 0.40, -0.02]), axis=1))); a, b = inn(0.014)[k - 4] + n * 0.010, inn(0.014)[k + 4] + n * 0.010
     tube(bez([a, a + n * 0.030 + (b - a) * 0.12, b + n * 0.030 - (b - a) * 0.12, b], 7), 0.0062, hexc(0x2a2e33), BLACK)
     # the crank on the wall under it
     p, wn = hit((0.9, 0.16, -0.548), (1, 0, 0)); part('static'); B = basis(wn)
@@ -653,7 +659,8 @@ def side_window():
     part('crank', piv=p + wn * 0.02); q = lambda x, y, z: p + B @ A([x, y, z], float)
     disc(q(0, 0, 0.017), 0.016, 0.012, STEEL * 0.8, METAL, R=B, m=28); tube([q(0, 0, 0.024), q(0.040, 0, 0.027), q(0.082, 0, 0.030)], [0.0085, 0.0070, 0.0062], STEEL * 0.8, METAL, m=14)
     loft([(0, 0, 0, 0.013, 0.013, 2), (0, 0, 0.006, 0.021, 0.021, 2), (0, 0, 0.022, 0.024, 0.024, 2), (0, 0, 0.034, 0.020, 0.020, 2), (0, 0, 0.038, 0.010, 0.010, 2)], hexc(0x17191c), BLACK, R=B, at=q(0.082, 0, 0.032), m=24)
-    return dict(n=[round(float(v), 5) for v in n], aft=[round(float(v), 5) for v in aft], out=0.112, slide=0.45, turn=math.radians(-16), axis=[round(float(v), 5) for v in wn])
+    # (it goes out of its frame first, then back along the outside: inside, the tablet and the pillar are in its way)
+    return dict(n=[round(float(v), 5) for v in n], aft=[round(float(v), 5) for v in aft], out=-0.075, slide=0.46, turn=0.0, axis=[round(float(v), 5) for v in wn])
 
 
 def consoles():
@@ -677,7 +684,7 @@ def consoles():
 
 
 # ---------------------------------------------------------------- the tablet on its arm
-TAB = dict(c=(1.045, 0.420, -0.345), w=0.268, h=0.192)
+TAB = dict(c=(1.006, 0.388, -0.354), w=0.268, h=0.192)
 
 
 def tablet():
