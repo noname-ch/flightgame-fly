@@ -586,7 +586,7 @@ try {
         const surv = FG.a350.mfd[0]; press('kccu-1', ['init', 'z', 'r', 'h', 'esc']);
         return { vhf2: R.vhf.VHF2.act, code: R.xpdr.code, surv, mfd: FG.a350.mfd[0] };
       });
-      // the front panels: the FCU's and EFIS panels' knobs turn, push and pull, the auto brake selector and the gear lever move
+      // the front panels: the FCU's and EFIS panels' knobs turn, push and pull, the automatic brake's button and knob, the screens' brightness keys
       const f = await evaluate(() => {
         const P = FG.cockpit3d.pit.plates, F = FG.fmgc.F, s = FG.pilot.state, out = [];
         const does = (id, o, want, what) => { const c = P.flatMap((p) => p.panel.controls).find((q) => q.id === id); if (!c) return out.push(`${id}: not there`); c.click({ button: 0, fx: 0, fy: 0, ...o }); const w = want(); if (w !== true) out.push(`${id} ${JSON.stringify(o)}: ${what} (${JSON.stringify(w)})`); };
@@ -599,7 +599,9 @@ try {
         was = F.nds[1].mode; does('gs.efis-2.nd-mode', { wheel: -1 }, () => F.nds[1].mode !== was || F.nds[1], 'the mode');
         does('gs.efis-1.cstr', {}, () => F.nds[0].opt === 'CSTR' || F.nds[0], 'CSTR');
         does('gs.efis-1.baro', { button: 2 }, () => FG.a350.baro[0].std || FG.a350.baro, 'STD'); does('gs.efis-1.baro', {}, () => !FG.a350.baro[0].std || FG.a350.baro, 'QNH');
-        does('main.brakes.auto-brk', { wheel: 1 }, () => F.abrk !== null || F.abrk, 'the auto brake');
+        does('main.brakes.a-brk', {}, () => F.abrk !== null || F.abrk, 'the automatic brake armed'); was = F.abrk;
+        does('main.brakes.rwy-cond', { wheel: 1 }, () => (F.abrk !== null && F.abrk !== was) || F.abrk, 'braking harder'); does('main.brakes.a-brk', {}, () => F.abrk === null || F.abrk, 'and off again');
+        const B = FG.systems.S.misc.bright, dim = P.flatMap((p) => p.panel.controls).find((q) => q.id === 'main.du1.pfd-down'); was = B.pfd1 ?? 1; if (dim) dim.click({ button: 0, fx: 0, fy: 0 }); if (!dim || !((B.pfd1 ?? 1) < was)) out.push(`the PFD's key darker: ${JSON.stringify(B)}`);
         return out;
       });
       if (f.length) errors.push(`A350 front panels: ${f.join('; ')}`);

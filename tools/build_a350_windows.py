@@ -3,8 +3,8 @@
 
     python3 tools/build_a350_windows.py        (reads and rewrites cockpits/A350-shell.bin; run it as often as you like)
 
-It keeps the free model's seats, side consoles and small parts (tools/build_a350_shell.py) and takes away its walls,
-window frames and roof, whose windows were not the A350's.
+It keeps the free model's seats, side consoles and small parts (tools/build_a350_shell.py; only the classic renderer of the
+Rust app still shows them) and takes away its walls, window frames and roof, whose windows were not the A350's.
 
 Where the shapes come from: WS, W1 and W2 are the outlines of the A350's glass (metres), measured from photos on
 Wikimedia Commons, not guessed: the nose from ahead ("The nose of an Airbus A350 XWB (-1000 variant)"), from the side
@@ -13,6 +13,10 @@ Wikimedia Commons, not guessed: the nose from ahead ("The nose of an Airbus A350
 adjustment); the scale is the fuselage's width, 5.96 m, and the display units', 32.6 cm. The window edges then land
 within some 5 pixels of the photos, the windscreen comes out flat to 3 mm, and the captain sees 20 degrees down over
 the glareshield, as Airbus's Aircraft Characteristics (4-4-0) say.
+
+From inside the windows look smaller than the glass: a thick brow hangs before their tops, and the trim covers the glass's
+edges (OPEN1, LOWER and UPPER: the same photos and two from the demonstration at Tehran Mehrabad, their lines crossed in
+space). The overhead panel's plane and the light beams beside it are from the last three of them.
 
 Frame: src/cockpit3d.js's (x right, y ahead, z up, from between the pilots' eyes). Only the right side is written down;
 the left is its mirror image.
@@ -36,10 +40,21 @@ W2 = [(1.173, -0.16, 0.16), (1.175, -0.192, 0.19), (1.196, -0.24, 0.203), (1.236
       (1.495, -0.197, -0.487), (1.457, -0.144, -0.467), (1.421, -0.118, -0.418), (1.381, -0.113, -0.339), (1.3, -0.126, -0.151),
       (1.199, -0.143, 0.086)]
 
+# the openings in the trim, smaller than the glass: its edges lie under the black surround one sees from outside. The first
+# side window's, measured on the trim from inside ("F-WWYB cockpit view"; its top is behind the brow); the windscreen's and
+# the second side window's: how far inside the glass's edge, metres (the second one's lower edge as much as the first's)
+OPEN1 = [(0.839, 0.286, 0.069), (0.863, 0.326, 0.003), (0.892, 0.374, -0.077), (0.918, 0.425, -0.156), (0.940, 0.466, -0.220), (0.952, 0.485, -0.253), (0.963, 0.493, -0.274),
+         (0.976, 0.489, -0.291), (0.993, 0.472, -0.301), (1.023, 0.435, -0.315), (1.072, 0.374, -0.338), (1.120, 0.314, -0.359), (1.167, 0.255, -0.382), (1.219, 0.194, -0.405),
+         (1.262, 0.139, -0.424), (1.304, 0.083, -0.440), (1.322, 0.049, -0.440), (1.327, 0.021, -0.424), (1.321, -0.002, -0.398), (1.302, -0.016, -0.359), (1.278, -0.021, -0.319),
+         (1.237, -0.030, -0.253), (1.195, -0.040, -0.185), (1.148, -0.049, -0.110), (1.098, -0.058, -0.031), (1.050, -0.066, 0.046), (1.017, -0.070, 0.097), (0.985, -0.066, 0.150),
+         (0.950, -0.040, 0.190), (0.905, 0.030, 0.205), (0.865, 0.110, 0.195), (0.838, 0.190, 0.165), (0.830, 0.245, 0.120)]
+INSET = (0.006, None, 0.036)
+
 # the free model's parts that stay, by their colours (console, seat, dark seat, metal, frame-coloured bits: below)
 KEEP = {(0x57, 0x5c, 0x64), (0x3d, 0x43, 0x4d), (0x23, 0x26, 0x2b)}
 PILLAR, RUBBER, BROW, CEILING, WALL, FLOOR, REAR, DOOR, WELL = (
-    (74, 81, 91), (28, 30, 33), (72, 78, 87), (166, 173, 181), (118, 128, 141), (45, 48, 54), (136, 143, 151), (92, 98, 106), (30, 32, 36))
+    (74, 81, 91), (28, 30, 33), (58, 61, 66), (150, 156, 162), (118, 128, 141), (45, 48, 54), (136, 143, 151), (92, 98, 106), (30, 32, 36))
+FAIRING, FAIR_IN, JAMB, UNDERSIDE, SEAM = (134, 146, 157), (160, 170, 178), (64, 70, 79), (44, 47, 51), (24, 26, 28)
 
 # the skin's columns, top to bottom, where the window facets meet: the centre post, the pillar between the windscreen
 # and the first side window, the post between the side windows, behind the second one
@@ -138,7 +153,7 @@ def earclip(P):
     if len(I) == 3: out.append(tuple(I))
     return out
 
-def facet(c0, c1, glass):
+def facet(c0, c1, glass, inset=0.0, opening=None):
     """the skin between two columns with a window in it: the trim's face, and the rubber from its edge out to the glass"""
     (t0, b0), (t1, b1) = c0, c1
     at = lambda u, v: mix(mix(t0, t1, u), mix(b0, b1, u), v)
@@ -161,11 +176,14 @@ def facet(c0, c1, glass):
     for i, p in enumerate(G):
         d = norm(sub(G[(i + 1) % len(G)], G[i - 1])); o = norm(cross(d, n))
         if dot(o, sub(p, mid)) < 0: o = mul(o, -1)
-        ring.append(uv(add(p, mul(o, 0.022))))
+        ring.append(uv(add(p, mul(o, -inset))))
+    if opening: ring = [uv(p) for p in spline(opening, 3)]
     if not all(0.005 < c < 0.995 for q in ring for c in q): raise SystemExit(f'a window runs over its facet: {[tuple(round(c, 2) for c in q) for q in ring if not all(0.005 < c < 0.995 for c in q)]}')
     hole = [at(u, v) for u, v in ring]
-    # the rubber: from the trim's edge out to the glass
-    loft([hole + hole[:1], [add(p, mul(n, 0.0)) for p in G] + G[:1]], RUBBER, toward=add(mid, mul(n, 0.0)))
+    # the opening's depth, from the trim's edge out to the glass, and the thin black seal round the pane
+    pane = [sub(h, mul(n, dot(sub(h, mid), n))) for h in hole]; near = [mix(h, p, 0.80) for h, p in zip(hole, pane)]; seal = [add(p, mul(norm(sub(mid, p)), 0.007)) for p in pane]
+    loft([hole + hole[:1], near + near[:1]], JAMB, toward=mid)
+    loft([near + near[:1], seal + seal[:1]], RUBBER, toward=mid)
     # the face round the hole: cut open along a bridge, so one simple polygon
     N = 1
     edge = [(i / N, 0) for i in range(N)] + [(1, i / N) for i in range(N)] + [(1 - i / N, 1) for i in range(N)] + [(0, 1 - i / N) for i in range(N)]
@@ -183,7 +201,7 @@ inward = lambda p: add(p, mul(norm((-p[0], -p[1] - 0.5, -p[2] * 0.5)), TRIM)) if
 cols = [(inward(a), inward(b)) for a, b in COLS]
 for i, g in enumerate((WS, W1, W2)):
     clip[0] = i == 0
-    facet(cols[i], cols[i + 1], g)
+    facet(cols[i], cols[i + 1], g, INSET[i] or 0, OPEN1 if i == 1 else None)
 clip[0] = False
 # (behind the seams between the facets, so that no light comes through them)
 for i in (1, 2):
@@ -196,12 +214,81 @@ top = [c[0] for c in cols] + [(1.46, REAR_Y, 0.30)]
 low = [c[1] for c in cols] + [(1.86, REAR_Y, -0.65)]
 quad(top[3], top[4], low[4], low[3], WALL)
 
-# the brow over the windows and the ceiling up to the overhead panel's edges
-M1 = [(0, 0.635, 0.180), (0.63, 0.225, 0.325), (0.86, -0.12, 0.42), (1.17, -0.72, 0.47), (1.20, REAR_Y, 0.47)]
-M2 = [(0, 0.600, 0.160), (0.50, 0.360, 0.290), (0.66, -0.02, 0.48), (0.84, -0.55, 0.60), (0.86, REAR_Y, 0.62)]
-IN = [(0, 0.562, 0.141), (0.35, 0.562, 0.141), (0.35, 0.12, 0.337), (0.35, -0.095, 0.432), (0.35, REAR_Y, 0.62)]   # (tucked just over the overhead panel's edges)
-loft([top, M1, M2, IN], [BROW, CEILING, CEILING])
-quad((0, -0.095, 0.432), (0.35, -0.095, 0.432), (0.35, REAR_Y, 0.62), (0, REAR_Y, 0.62), CEILING)
+# the brow: a thick dark pad hanging in front of the windows' tops, which makes them wide and low from inside. Its lower
+# edge and the upper one, where the ceiling begins, as photographed (four photos' lines crossed in space)
+LOWER = [(0, 0.475, 0.060), (0.10, 0.470, 0.060), (0.171, 0.464, 0.060), (0.20, 0.452, 0.060), (0.30, 0.418, 0.062), (0.40, 0.385, 0.064), (0.50, 0.374, 0.067),
+         (0.58, 0.370, 0.070), (0.66, 0.380, 0.074), (0.735, 0.385, 0.079), (0.80, 0.325, 0.098), (0.875, 0.235, 0.110), (0.95, 0.07, 0.118), (1.03, -0.10, 0.12),
+         (1.10, -0.30, 0.12), (1.22, -0.55, 0.10), (1.30, -0.75, 0.10), (1.40, REAR_Y, 0.10)]
+UPPER = [(0, 0.463, 0.116), (0.10, 0.463, 0.116), (0.171, 0.463, 0.116), (0.178, 0.421, 0.135), (0.27, 0.421, 0.135), (0.336, 0.419, 0.136), (0.40, 0.360, 0.158),
+         (0.46, 0.307, 0.181), (0.505, 0.267, 0.199), (0.548, 0.232, 0.214), (0.62, 0.195, 0.219), (0.70, 0.150, 0.220), (0.80, 0.090, 0.222), (0.90, -0.040, 0.226),
+         (0.98, -0.20, 0.230), (1.06, -0.45, 0.235), (1.14, -0.75, 0.235), (1.22, REAR_Y, 0.235)]
+def plane(pts):
+    mid = mul(tuple(map(sum, zip(*pts))), 1 / len(pts)); n = (0, 0, 0)
+    for i in range(len(pts)): n = add(n, cross(sub(pts[i - 1], mid), sub(pts[i], mid)))
+    n = norm(n); return mid, (n if dot(n, mul(mid, -1)) > 0 else mul(n, -1))
+SKIN = [plane(g) for g in (WS, W1, W2)] + [plane([top[3], top[4], low[4], low[3]])]
+rows = []
+for i, (l, u) in enumerate(zip(LOWER, UPPER)):
+    # (kept clear of the trim: 12 mm inside it at least)
+    for _ in range(40):
+        if min(dot(sub(l, m), n) for m, n in SKIN) >= (TRIM + 0.012 if i < 16 else 0.012): break
+        l = add(l, mul(norm(sub((0, -1.0, 0.15), l)), 0.002))
+    k = min(1, max(0, (i - 7) / 5)); out = norm((0.05 + 0.95 * k, 1 - 0.95 * k, 0.12))   # (straight ahead over the windscreen, sideways over the side windows)
+    f = sub(u, l); bulge = norm(sub(mul(out, -1), mul(norm(f), dot(mul(out, -1), norm(f)))))
+    reach = min(t for t in (dot(sub(m, l), n) / dot(out, n) for m, n in SKIN if dot(out, n) < -0.05) if t > 0) + 0.012
+    R, up = 0.014, norm(f)
+    face = [add(add(l, mul(f, t)), mul(bulge, 0.16 * math.sqrt(dot(f, f)) * math.sin(math.pi * t) ** 0.8 if 0 < t < 1 else 0)) for t in (1, 0.86, 0.7, 0.52, 0.34, 0.18)]
+    corner = [add(l, add(mul(up, R * (1 - math.sin(a))), mul(out, R * (1 - math.cos(a))))) for a in (0.0, 0.5, 1.05, math.pi / 2)]
+    rows.append(face + corner + [add(l, mul(out, reach * 0.5)), add(l, mul(out, max(reach, R + 0.004)))])
+def smoothed(rows, n=3):
+    """more stations between the measured ones (Catmull-Rom)"""
+    out = []
+    for i in range(len(rows) - 1):
+        a, b, c, d = rows[max(0, i - 1)], rows[i], rows[i + 1], rows[min(len(rows) - 1, i + 2)]
+        for k in range(n):
+            t = k / n
+            out.append([tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3) for p, q, r, s in zip(*z)) for z in zip(a, b, c, d)])
+    return out + [rows[-1]]
+R1 = rows[:3] + smoothed(rows[3:])   # (the step where the overhead panel's middle column reaches further ahead stays sharp)
+loft([list(c) for c in list(zip(*R1))[:10]], BROW, toward=(0, -0.9, -0.1))
+loft([list(c) for c in list(zip(*R1))[9:]], UNDERSIDE, toward=(0, 0.2, -1.2))
+
+# the overhead panel's plane goes up aft at 24 degrees; the light beams along both its sides lie in it, each with a ridge
+# beside the panel and a groove where the ceiling begins (t: metres aft along it, h: down from it)
+def spine(t):
+    """the point t metres aft of the panel's front edge: the slope, levelling out behind the panel"""
+    a0 = math.radians(24); y, z = 0.415 - min(t, 0.76) * math.cos(a0), 0.133 + min(t, 0.76) * math.sin(a0)
+    q = 0.76
+    while q < t:
+        d = min(0.02, t - q); a = a0 * max(0.0, 1 - (q - 0.76) / 0.55); y -= d * math.cos(a); z += d * math.sin(a); q += d
+    return y, z
+def on(x, t, h=0.0):
+    y, z = spine(t); y2, z2 = spine(t + 0.01); l = math.hypot(y2 - y, z2 - z); return (x, y + h * (z2 - z) / l * -1, z - h * -(y2 - y) / l)
+T_END = 0.76
+while spine(T_END)[0] > REAR_Y: T_END += 0.005
+VX = [(0.0, 0.340), (0.20, 0.545), (0.44, 0.553), (0.72, 0.525), (1.2, 0.50), (3, 0.50)]
+def valley(t):
+    for (a, p), (b, q) in zip(VX, VX[1:]):
+        if t <= b: return p + (q - p) * (t - a) / (b - a)
+ts = [0, 0.04, 0.08, 0.12, 0.16, 0.20, 0.27, 0.34, 0.44, 0.54, 0.64, 0.74, 0.86, 1.0, 1.2, 1.5, T_END]
+beam = []
+for t in ts:
+    v = valley(t); r = 0.334 + 0.036 * min(1, t / 0.30); e = min(1, t / 0.05)
+    beam.append([on(0.329, t, -0.004), on(0.331, t, 0.003 + 0.004 * e), on(max(r, 0.333), t, 0.006 + 0.014 * e), on(r + (v - r) * 0.08, t, 0.006 + 0.016 * e), on(r + (v - r) * 0.4, t, 0.005 + 0.018 * e), on(r + (v - r) * 0.72, t, 0.004 + 0.013 * e), on(r + (v - r) * 0.93, t, 0.002 + 0.006 * e), on(v, t, -0.010)])
+loft([list(c) for c in zip(*beam)], [FAIR_IN] * 2 + [FAIRING] * 5, toward=(0, -0.6, -0.8))
+loft([beam[i] for i in range(6)][0:1] + [[add(p, (0, 0.004, 0.03)) for p in beam[0]]], FAIRING, toward=(0, 3, 0))
+# (its front end: a step down onto the brow, a dark line under it)
+front = [beam[k][-1] for k in range(6)]
+loft([front, [add(p, (0, 0.006, 0.03)) for p in front]], SEAM, toward=(0.9, 1.5, 0))
+# the ceiling from the groove out to the brow
+edge = [(0.548, 0.232, 0.214)] + UPPER[10:]
+et = [0.20, 0.27, 0.34, 0.44, 0.58, 0.76, 1.02, 1.34, T_END]
+C0 = [on(valley(t) - 0.004, t, -0.008) for t in et]
+CE = [C0, [add(mix(a, b, 0.33), (0, 0, 0.014 * min(1, i / 3))) for i, (a, b) in enumerate(zip(C0, edge))], [add(mix(a, b, 0.68), (0, 0, 0.016 * min(1, i / 3))) for i, (a, b) in enumerate(zip(C0, edge))], [add(b, (0, 0, 0.004)) for b in edge], [add(b, (0.035, 0.02, 0.006)) for b in edge]]
+loft([list(c) for c in zip(*smoothed([list(c) for c in zip(*CE)], 3))], CEILING, toward=(0, -0.6, -0.6))
+back = [t for t in ts if t >= 0.74]
+loft([[on(0, t, -0.002) for t in back], [on(0.334, t, -0.002) for t in back]], CEILING, toward=(0, -0.6, -0.8))
+RZ = spine(T_END)[1]
 
 # below the windows down to the floor; the footwell's front and the rear wall with its door
 bot = [(0, 1.40, FLOOR_Z), (1.10, 0.95, FLOOR_Z), (1.55, 0.05, FLOOR_Z), (1.80, -0.75, FLOOR_Z), (1.80, REAR_Y, FLOOR_Z)]
@@ -210,9 +297,9 @@ quad(low[0], low[1], bot[1], bot[0], WELL)
 for a, b in zip(bot, bot[1:]):
     tri((0, -0.4, FLOOR_Z), a, b, FLOOR, toward=(0, -0.4, 1))
 tri((0, -0.4, FLOOR_Z), bot[4], (0, REAR_Y, FLOOR_Z), FLOOR, toward=(0, -0.4, 1))
-rear = [(0.35, REAR_Y, 0.62), (0.86, REAR_Y, 0.62), (1.20, REAR_Y, 0.47), top[4], low[4], bot[4], (0.35, REAR_Y, FLOOR_Z)]
+rear = [(0.35, REAR_Y, RZ + 0.02), (0.55, REAR_Y, RZ + 0.02), UPPER[-1], LOWER[-1], mix(top[4], low[4], 0.21), low[4], bot[4], (0.35, REAR_Y, FLOOR_Z)]
 for a, b in zip(rear[1:], rear[2:]): tri(rear[0], a, b, REAR)
-quad((0, REAR_Y, 0.62), (0.35, REAR_Y, 0.62), (0.35, REAR_Y, FLOOR_Z), (0, REAR_Y, FLOOR_Z), DOOR)
+quad((0, REAR_Y, RZ + 0.02), (0.35, REAR_Y, RZ + 0.02), (0.35, REAR_Y, FLOOR_Z), (0, REAR_Y, FLOOR_Z), DOOR)
 
 def main():
     d = open(OUT, 'rb').read()

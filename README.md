@@ -227,20 +227,21 @@ The A350s and the A380 have their own deck. In front, laid out after photos of t
 the glareshield (SPD, HDG, ALT and V/S knobs under two number windows; AP1, AP2, A/THR, LOC, ALT, APPR, FD, SPD/MACH,
 HDG V/S · TRK FPA), an EFIS panel before each pilot (BARO with its window, the ND's MODE and RANGE, CSTR · WPT · VOR.D ·
 NDB · ARPT, the VOR/ADF needles, LS), the warning lights, sidestick priority and chrono at its ends, a screwed frame round
-each of the six screens, and between them the source selectors, the auto brake and brake fan panel and the gear lever; by
-the lower screen the standby instrument. The wheel turns a knob, a click pushes it, a right-click pulls it. The
+each of the six screens with the keys for its brightness, and between them the source selectors, the brake panel (A-BRK arms
+the automatic brake, the knob above it sets how hard) and the gear lever; either side of the lower screen a standby
+instrument, one with the horizon, one with the compass. The wheel turns a knob, a click pushes it, a right-click pulls it. The
 information system (OIS) beside each pilot has tabs along its bottom: MAP is the A320's
 navigation map (the airport map under 10 NM) with its own settings beside it, apart from the pilot's ND (RANGE − / +,
 ARC · ROSE · PLAN, AIRPORT, CSTR · WPT · VOR.D · NDB · ARPT, TERR, and = ND to take the ND's); T.O PERF, LDG PERF and
 CHECKLIST are the flight's papers. Until its cabin has come, or with `?built`, a simple deck stands in.
 
 Round the dashboard stands its cabin (`src/a350cabin.js`, `cockpits/A350-cabin.bin`, made by
-`tools/build_a350_cabin.py`): the walls, windows, consoles, carpet, the seats with their cloth, stitching and belts, and
-the light in it: how much daylight reaches each corner is worked out once and painted on, and the sun throws real
+`tools/build_a350_cabin.py`): the walls, the windows under their thick brow, the ceiling, the side consoles with the
+loudspeaker and the heating panel, carpet, the seats with their cloth, stitching and belts, all compared with photos of the
+real one taken from the same places, and the light in it: how much daylight reaches each corner is worked out once and painted on, and the sun throws real
 shadows through the windows. The side-sticks and their rubber boots, the tillers and the pedals (rudder and brakes) move
 with the flight. The crank under a side window opens it (click it; under 200 kt and 10,000 ft; the wind is loud): the
-real A350's side windows are fixed, its way out is the hatch in the roof, which is there too. The side consoles come
-from a free model ("Airbus Cockpit Interior" by davidolaleye1, CC-BY-4.0, see `cockpits/README.md`).
+real A350's side windows are fixed, its way out is the hatch in the roof, which is there too.
 
 **The tablet** (`src/tablet.js`; 8, or click it: the pilot leans over to it, a click beside it leans back). A small
 system with a home screen and apps, worked with the mouse or a finger:
@@ -253,7 +254,7 @@ system with a home screen and apps, worked with the mouse or a finger:
   windows, the crew's call), **Settings** (brightness, light or dark pages, wallpaper, surprise failures).
 
 Every panel of theirs is a plate of its own with a gap round it and its screws (`src/a350panels.js`: sixty of them, laid
-out after photos of the real overhead, pedestal, glareshield and dashboard), its eight hundred buttons, guards, knobs and toggles 3D ones
+out after photos of the real overhead, pedestal, glareshield and dashboard), its seven hundred buttons, guards, knobs and toggles 3D ones
 that go down, open or turn when they are clicked (the wheel turns knobs). Those the A320 has too work the systems. The
 others do nothing yet, but they are remembered, ready for something to use them:
 

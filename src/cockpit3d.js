@@ -530,14 +530,17 @@ const A350 = {
   duX: 0.4215, // the pilots' PFD + ND screens' middle
   wing: { from: 0.595, dir: [0.9037, -0.4211, 0.0768], du: 0.1765, end: 0.448 }, // the information systems, turned in 27 degrees
   low: { c: [0, 0.6345, -0.6555], down: [0, -0.741, -0.671] }, // the lower screen, laid back 48 degrees on the pedestal's front
-  sfd: { u: -0.229, v: 0.054, s: 0.060 }, // the standby instrument beside it
+  sfd: { u: -0.229, u2: 0.227, v: 0.054, s: 0.060 }, // the standby instruments either side of it: attitude, heading
   // the glareshield: a black padded lip, raised in the middle over the FCU and the EFIS panels; its face under it
   lip: { mid: [0.291, 0.504, -0.136], side: [0.372, 0.512, -0.186], end: [0.870, 0.500, -0.182] },
   face: { top: [0.566, -0.161], bot: [0.546, -0.243], sideTop: -0.207, endY: 0.531, end: 0.853 },
   // the pedestal, front to back: half its width, y, z (the lower screen's slope; the MCDUs and radios; a step; the rest)
   ped: { slope: [[0.287, 0.716, -0.582], [0.268, 0.530, -0.7505]], fore: [[0.256, 0.500, -0.726], [0.256, 0.100, -0.814]], aft: [[0.224, 0.100, -0.826], [0.220, -0.420, -0.866]] },
   mcdu: { x: 0.167, y: 0.372 }, thrust: { x: 0.043, y: 0.354, z: -0.790, len: 0.20 }, sb: [-0.107, 0.050], flaps: [0.134, 0.030],
-  ovh: { w: 0.36, y: 0.557, z: 0.135, rise: 24, len: 0.722 }, // the overhead panel's front edge, and how steeply it goes up aft
+  // the overhead panel: the front edge of its side columns, how steeply it goes up aft; its plates are laid out in
+  // millimetres (373 its middle, 722 that edge, 773 the middle column's), `scale` of a metre each thousand
+  ovh: { y: 0.415, z: 0.133, rise: 24, scale: 0.929, mid: 373, front: 722 },
+  heat: { c: [0.9943, 0.5340, -0.6433], out: [0.9037, -0.4211, 0], down: [-0.0188, -0.546, -0.838] }, // the heating panel on the console's front
 };
 export function buildA350(nEng, cab) {
   useDeck('a350');
@@ -613,11 +616,16 @@ export function buildA350(nEng, cab) {
   screen(du(4, onPanel(uO, vMid), 0.1235), W, H, 'ois-f', 1024, 1);
   screen(du(5, onLow(0, 0), 0.1125, 0.349), W, H, 'mfd', 1024, 0);
   screen(onLow(G.sfd.u, G.sfd.v - H / 2), G.sfd.s, G.sfd.s, 'isis', 256, 0);
+  screen(onLow(G.sfd.u2, G.sfd.v - H / 2), G.sfd.s, G.sfd.s, 'isnd', 256, 1);
   { const o = new THREE.Group(); o.position.set(-0.310, 0.115, 0.002); onLow(0, 0).add(o); mounts.low = o; }
   // the strips either side of the middle screen, the panels at the ends: as high as the screens' frames, their tops in line
   const lift = (n) => { mounts[n].position.z = 0.0052; }, vs = vMid - 0.0055;
   for (const [n, u] of [['stripL', -G.duX / 2], ['stripR', G.duX / 2]]) { mount(n, onPanel(u, vs), 0.068, 0.236); lift(n); }
   for (const s of [-1, 1]) { const n = s < 0 ? 'sideL' : 'sideR'; mount(n, onPanel(s * (G.wing.from + 0.398), vs), 0.090, 0.236); lift(n); }
+  for (const s of [-1, 1]) {
+    const q = (v) => [v[0] * s, v[1], v[2]], g = onFace(q(G.heat.c), q(G.heat.out).map((k) => k * s), G.heat.down.map((k, i) => (i ? -k : -k * s))), o = new THREE.Group();
+    o.position.set(-0.0525, 0.045, 0.003); g.add(o); mounts[s < 0 ? 'heatL' : 'heatR'] = o;
+  }
   // the glareshield's face: its middle (60 cm, from 4 mm over the face's top), and its ends beside that, 56.5 cm along
   // the face, from its bottom edge up to the lip
   {
@@ -653,8 +661,8 @@ export function buildA350(nEng, cab) {
 
   // ----- the overhead panel -----
   {
-    const O = G.ovh, a = O.rise * Math.PI / 180, b = O.y - O.len * Math.cos(a), zb = O.z + O.len * Math.sin(a);
-    const g = onFace([0, b, zb], [1, 0, 0], [0, -Math.cos(a), Math.sin(a)]), o = new THREE.Group(); o.position.set(-O.w, 0, 0.0015); g.add(o); mounts.ovh = o;
+    const O = G.ovh, a = O.rise * Math.PI / 180, g = onFace([0, O.y, O.z], [1, 0, 0], [0, -Math.cos(a), Math.sin(a)]), o = new THREE.Group();
+    o.scale.setScalar(O.scale); o.position.set(-O.mid / 1000 * O.scale, O.front / 1000 * O.scale, 0.0015); g.add(o); mounts.ovh = o;
   }
 
   // ----- every panel's plate, with its buttons (src/a350panels.js) -----
@@ -1431,6 +1439,17 @@ function isis(c, W, H, st) {
   c.font = '600 20px system-ui, sans-serif';
   c.fillText(String(Math.round((st.h || 0) / 0.3048 / 10) * 10), W * 0.89, H / 2);
 }
+// The A350's second standby instrument, the standby navigation display: a compass rose, the heading at its top.
+function isnd(c, W, H, st) {
+  c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
+  const h = (((st.psi || 0) % 360) + 360) % 360, r = W * 0.38, cy = H * 0.55;
+  c.save(); c.translate(W / 2, cy); c.strokeStyle = c.fillStyle = '#e8eef8'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 20px system-ui, sans-serif';
+  c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke();
+  for (let k = 0; k < 36; k++) { c.save(); c.rotate((k * 10 - h) * Math.PI / 180); c.beginPath(); c.moveTo(0, -r); c.lineTo(0, -r + (k % 3 ? 8 : 14)); c.stroke(); if (k % 3 === 0) c.fillText(String(k), 0, -r + 27); c.restore(); }
+  c.restore();
+  c.strokeStyle = '#ffd60a'; c.lineWidth = 5; c.beginPath(); c.moveTo(W / 2, cy - r - 12); c.lineTo(W / 2, cy - r + 10); c.moveTo(W / 2, cy - 22); c.lineTo(W / 2, cy + 26); c.moveTo(W / 2 - 24, cy); c.lineTo(W / 2 + 24, cy); c.moveTo(W / 2 - 10, cy + 20); c.lineTo(W / 2 + 10, cy + 20); c.stroke();
+  c.fillStyle = '#30d158'; c.font = '600 18px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(`${String(Math.round(h) % 360).padStart(3, '0')}°`, 8, 16);
+}
 // The A340-300's standby instruments: three round electromechanical ones, the horizon over the airspeed and the
 // altimeter (the ISIS replaced them on the later A330s and A340s).
 function stby3(c, W, H, st) {
@@ -1938,7 +1957,7 @@ function sdScreen(c, W, H, P) {
 }
 
 // After a screen is drawn: dark without power, the failure flags of a pilot's IR (src/aircraft.js), its brightness.
-const SCREEN_IDS = { ewdsd: ['ewd', 'sd'], mfd: ['mcdu1', 'mcdu2'], stby3: ['isis'], pfd: ['pfd'], nd: ['nd'], 'pfdnd-c': ['pfd', 'nd'], 'pfdnd-f': ['pfd', 'nd'], ewd: ['ewd'], sd: ['sd'], isis: ['isis'], ois: ['sd'], 'ois-f': ['sd'] };
+const SCREEN_IDS = { ewdsd: ['ewd', 'sd'], mfd: ['mcdu1', 'mcdu2'], stby3: ['isis'], pfd: ['pfd'], nd: ['nd'], 'pfdnd-c': ['pfd', 'nd'], 'pfdnd-f': ['pfd', 'nd'], ewd: ['ewd'], sd: ['sd'], isis: ['isis'], isnd: ['isis'], ois: ['sd'], 'ois-f': ['sd'] };
 function finish(c, W, H, sc) {
   const sys = SYS();
   if (!sys || !sys.screenOn) return;
@@ -1967,7 +1986,7 @@ function paintScreens(now, P) {
   if (now - paintedAt < 80) return; // (about 12 times a second)
   paintedAt = now;
   const st = P.state;
-  const info = { V: st.V, h: st.h, theta: st.theta, phi: st.phi, onGround: st.onGround, mass: st.mass,
+  const info = { V: st.V, h: st.h, theta: st.theta, phi: st.phi, psi: st.psi, onGround: st.onGround, mass: st.mass,
     name: st.spec && st.spec.name, vr: st.spec && st.spec.vr, flaps: '', thr: '' };
   for (const sc of pit.screens) {
     const { ctx: c, cv } = sc;
@@ -1989,6 +2008,7 @@ function paintScreens(now, P) {
     else if (sc.kind === 'ewd') ewdScreen(c, W, H, P);
     else if (sc.kind === 'sd') sdScreen(c, W, H, P);
     else if (sc.kind === 'isis') isis(c, W, H, info);
+    else if (sc.kind === 'isnd') isnd(c, W, H, info);
     else if (sc.kind === 'stby3') stby3(c, W, H, info);
     else ois(c, W, H, info, sc.kind === 'ois-f' ? 1 : 0);
     finish(c, W, H, sc);
@@ -2293,7 +2313,7 @@ const seatTo = { x: null, back: 0, up: 0, yaw: 0, pitch: 0, t: 0 };
 const stationX = (st) => (st === 'C' ? D.EYE_X : st === 'F' ? -D.EYE_X : 0);
 // Leaning over to a tablet (0 the captain's, 1 the first officer's; null: back in the seat): so close that it fills the view.
 let leaning = null;
-const TABLET = { at: [1.006, 0.388, -0.354], w: 0.262, h: 0.186 };
+const TABLET = { at: [1.120, 0.045, -0.575], w: 0.262, h: 0.186 };
 function lean(side) {
   if (side == null) { if (leaning != null) { leaning = null; at.rear = false; goTo(VIEWS[at.r][at.c]); } return; }
   if (!pit || !pit.cabin) return;

@@ -49,7 +49,7 @@ const rkey = (x, y, text, o = {}) => key(x, y, text, { w: 10.5, h: 10.5, round: 
 const roll = (x, y, label, o = {}) => ({ k: 'roll', x, y, w: 10, h: 26, label, ...o });
 const solid = (what, x, y, o = {}) => ({ k: 'solid', what, x, y, w: 0, h: 0, ...o });
 const tog = (x, y, label, opts, o = {}) => ({ k: 'tog', x, y, w: 13, h: 24, label, opts, ...o });
-const fire = (x, y, name, o = {}) => ({ k: 'fire', x, y, w: 52, h: 34, label: `${name} FIRE`, name, ...o });
+const fire = (x, y, name, o = {}) => ({ k: 'fire', x, y, w: 66, h: 42, label: `${name} FIRE`, name, ...o });
 const win = (x, y, w, h, o) => ({ k: 'win', x, y, w, h, label: o.label || '', ...o });
 // what is only printed: a line (green: a system's flow), a frame, words, a coloured name bar
 const line = (pts, col = '#e9edf1', w = 0.7) => ({ k: 'line', pts, col, lw: w });
@@ -79,95 +79,106 @@ export function plates(nEng) {
   const P = [];
   const add = (id, surf, x, y, w, h, items, o = {}) => P.push({ id, surf, x, y, w, h, items: items.flat(9).filter(Boolean), ...o });
 
-  // ----- overhead, left column -----
-  add('ovh.capt-pwr', 'ovh', 14, 2, 164, 66, [text(82, 12, 'CAPT EQPT POWER SUPPLY'),
-    ['OIS', 'HUD', 'EFB', 'RMP 1', 'PC PWR'].map((l, i) => rp(38 + i * 27, 44, l, { w: 14 }))]);
-  add('ovh.cabin', 'ovh', 14, 70, 164, 128, [text(96, 82, 'CABIN'),
-    pb(113, 143, 'PAX SYS', {}), pb(147, 143, 'COMMERCIAL', { use: U('elec', 'GALY') }),
-    pb(80, 181, 'GALLEY'), pb(113, 181, 'PAX SEATS'), pb(147, 181, 'CAB LT'), pb(42, 143, 'CKPT DOOR')]);
-  add('ovh.adirs', 'ovh', 14, 200, 164, 124, [text(96, 206, 'ADIRS'), line([[20, 206], [82, 206]]), line([[110, 206], [172, 206]]),
-    [45, 96, 147].map((x, i) => { const k = [0, 2, 1][i]; return [pb(x, 232, `ADR ${k + 1}`, { use: U('adirs', `ADR ${k + 1}`) }), sel(x, 281, `IR ${k + 1}`, ['OFF', 'NAV', 'ATT'], { use: U('adirs', `IR ${k + 1} MODE`) }),
-      { k: 'lamp', x, y: 309, w: 14, h: 6, use: U('adirs', `IR ${k + 1}: FAULT`) }]; })]);
-  add('ovh.fctl', 'ovh', 14, 326, 164, 54, [text(96, 333, 'F/CTL'),
-    [['PRIM 1', 45], ['PRIM 3', 76], ['SEC 1', 120], ['SEC 3', 151]].map(([l, x]) => pb(x, 359, l, { g: BLACK, leg: 'OFF' }))]);
-  add('ovh.emer', 'ovh', 14, 382, 164, 92, [text(126, 390, 'EMER ELEC'), line([[106, 386], [106, 470]]), text(60, 390, 'EVAC'),
-    pb(124, 412, 'RAT MAN ON', { g: RED, use: U('emerElec', 'EMER ELEC PWR MAN ON') }), pb(155, 412, 'EMER GEN', { g: RED }),
-    pb(124, 452, 'GEN 1 LINE', { use: U('emerElec', 'GEN 1 LINE') }), pb(155, 452, 'STBY INV'),
-    pb(45, 412, 'EVAC CMD', { g: RED, use: U('evac', 'EVAC COMMAND') }), rp(80, 412, 'HORN OFF', { w: 11 }), tog(45, 455, '', ['CAPT', 'CAPT & PURS']), pb(80, 452, 'RCDR', { use: U('rcdr', 'RCDR GND CTL') })]);
-  add('ovh.oxy', 'ovh', 14, 476, 164, 92, [text(96, 484, 'OXYGEN'),
-    pb(42, 508, 'MASK MAN ON', { g: RED, use: U('oxygen', 'MASK MAN ON') }), pb(80, 508, 'PASSENGER'), pb(116, 508, 'CREW SUPPLY', { use: U('oxygen', 'CREW SUPPLY') }), pb(152, 508, 'HI ALT LDG'),
-    pb(42, 546, 'MAN ON', { g: BLACK }), pb(80, 546, 'TMR RESET'), tog(134, 547, 'EMER EXIT LT', ['ON', 'ARM', 'OFF'], { use: U('signs', 'EMER EXIT LT') })]);
-  add('ovh.calls', 'ovh', 14, 570, 164, 78, [text(110, 578, 'CALLS'),
-    [['MECH', U('calls', 'MECH')], ['FWD'], ['MID'], ['AFT'], ['ALL', U('calls', 'ALL')], ['PURS'], ['REST'], ['EMER']].map(([l, use], i) => rp(76 + (i % 4) * 26, 598 + Math.floor(i / 4) * 27, l, { use, ...(l === 'EMER' ? { col: RED } : {}) })),
-    dim(38, 606, 'AUDIO')]);
-  add('ovh.wiper-l', 'ovh', 14, 650, 164, 70, [sel(60, 690, 'WIPER CAPT', ['OFF', 'SLOW', 'FAST'], { use: U('wiper', '', 0) }), rp(118, 688, 'RAIN RPLNT'), rp(150, 688, 'WASH')]);
+  // ----- overhead: every place read off two photos of the real panel, turned square on (millimetres of the layout: 0.929
+  // of a real one). The columns' plates are the real ones'; `gid`: whose button it is, for its name in FG.buttons -----
+  const G_ = (gid, ...items) => items.flat(9).filter(Boolean).map((q) => ({ gid, ...q }));
+  const op = (x, y, l, o = {}) => pb(x, y, l, { w: 19.5, h: 19.5, ...o }), box = (x, y, w, h) => ({ k: 'box', x, y, w, h });
+  // two side by side in one frame: the left one under a guard (or not), the right one bare
+  const duo = (x, y, a, b) => [box(x, y, 49, 26), op(x - 12, y, a[0], { nf: true, ...a[1] }), op(x + 12, y, b[0], { nf: true, ...b[1] })];
+  const cb = (x, y, l, o = {}) => rp(x, y, l, { w: 13, h: 13, cb: true, ...o }), stub = (x, y) => solid('stub', x, y);
+  const osel = (x, y, l, opts, o = {}) => sel(x, y, l, opts, { tall: true, w: 23, h: 23, ...o }), odim = (x, y, l, o = {}) => dim(x, y, l, { tall: true, w: 23, h: 23, ...o });
+  const otog = (x, y, l, opts, o = {}) => tog(x, y, l, opts, { long: true, ...o }), rule = (y, x0, x1) => line([[x0, y], [x1, y]], '#dfe5ea', 0.8);
 
-  // ----- overhead, middle column -----
-  add('ovh.dome', 'ovh', 180, 2, 378, 122, [{ k: 'light', x: 370, y: 62, w: 38, h: 50 }, sel(232, 64, 'STORM LT', ONOFF), sel(508, 64, 'STBY COMPASS', ONOFF, { use: U('intLt', 'ICE IND') })]);
+  // left column
+  add('ovh.cb-l', 'ovh', 14, -78, 173, 155, [[['3', -55], ['4', -20], ['5', 7], ['6', 45]].map(([t, y]) => [text(22, y, t, 4.5), text(174, y, t, 4.5)]),
+    ['ELEC 1', 'ELEC 2', 'HYD 1', 'FUEL 1', 'AIR 1', 'NAV 1'].map((l, i) => cb(38 + i * 23.5, -55, l)), [38, 61.5, 85, 108.5].map((x) => stub(x, -20)), cb(132, -20, 'COM 1'), cb(155.5, -20, 'SURV 1'),
+    rule(22, 18, 183), text(96, 27.5, 'CAPT EQPT POWER SUPPLY', 4.6, '#f0c98a'), G_('ovh.capt-pwr', ['OIS', 'HUD', 'EFB', 'RMP 1', 'PC PWR'].map((l, i) => cb(38 + i * 23.5, 47, l))), stub(155.5, 47)]);
+  add('ovh.cabin', 'ovh', 14, 79, 173, 244, [text(98, 92, 'CABIN', 4.6),
+    op(116, 146, 'PAX PWR\nSPLY', { id: 'pax-sys' }), op(149.5, 146, 'LANDSCAPE\nCAMERA', { id: 'commercial', use: U('elec', 'GALY') }), op(83, 184, 'PAX INFO', { id: 'galley' }), op(116.5, 184, 'MOBILE TEL', { id: 'pax-seats' }), op(150, 184, 'LAVATORY', { id: 'cab-lt' }),
+    rule(201, 20, 182), { k: 'plabel', x: 101, y: 201, t: 'ADIRS', ground: true, size: 4.4 },
+    G_('ovh.adirs', [[48, 226, 0], [101, 237, 2], [153, 226, 1]].map(([x, y, k]) => [op(x, y, `IR ${k + 1}`, { id: `ir-${k + 1}-fault`, use: U('adirs', `IR ${k + 1}: FAULT`) }), osel(x, y + 37, '', ['OFF', 'NAV', 'ATT'], { id: `ir-${k + 1}`, label2: `IR ${k + 1} mode`, use: U('adirs', `IR ${k + 1} MODE`) }),
+      op(x + 5, y + 71, '', { id: `adr-${k + 1}`, label2: `ADR ${k + 1}`, w: 17, h: 15, use: U('adirs', `ADR ${k + 1}`) })]))]);
+  add('ovh.left', 'ovh', 14, 325, 173, 397, [
+    G_('ovh.fctl', text(103, 334, 'F/CTL', 4.4), [['PRIM 1', 48], ['PRIM 3', 81], ['SEC 1', 125], ['SEC 3', 157]].map(([l, x]) => op(x, 361, l, { g: BLACK, leg: 'OFF' }))), rule(381, 20, 182), { k: 'plabel', x: 141, y: 381, t: 'EMER ELEC', ground: true, size: 3.6 },
+    G_('ovh.emer', box(141, 404, 50, 27), op(128.5, 404, '', { id: 'rat-man-on', label2: 'RAT MAN ON', nf: true, g: RED, use: U('emerElec', 'EMER ELEC PWR MAN ON') }), op(153.5, 404, '', { id: 'emer-gen', label2: 'EMER GEN', nf: true, g: RED }), rule(421, 20, 110), rule(421, 172, 184),
+      { k: 'plabel', x: 71, y: 421, t: 'EVAC', ground: true, size: 4.2 }, line([[104, 424], [104, 474]]), op(60, 451, 'COMMAND', { id: 'evac-cmd', label2: 'EVAC COMMAND', w: 18, h: 18, g: RED, use: U('evac', 'EVAC COMMAND') }), op(122, 457, 'GEN 1 LINE', { use: U('emerElec', 'GEN 1 LINE') }),
+      op(152, 455, 'BUS ISOL', { id: 'stby-inv', g: RED, long: 14 }), rule(478, 20, 46), rule(478, 76, 138), rp(58, 505, 'HORN OFF', { w: 10 }), rp(92, 505, 'CAPT & PURS', { id: 'purs', w: 10 }), op(131, 503, 'RCDR\nGND CTL', { id: 'rcdr', use: U('rcdr', 'RCDR GND CTL') })),
+    rule(520, 20, 182),
+    G_('ovh.oxy', { k: 'plabel', x: 101, y: 520, t: 'OXYGEN', ground: true, size: 4 }, op(100, 545, '', { id: 'mask-man-on', label2: 'MASK MAN ON', g: RED, long: 34, use: U('oxygen', 'MASK MAN ON') }), op(129, 551, 'PASSENGER'), op(162, 547, 'CREW SUPPLY', { use: U('oxygen', 'CREW SUPPLY') }), rule(569, 40, 84),
+      rp(57, 595, 'FLT INT', { id: 'flt-int', w: 13, holes: true }), rp(131, 587, 'TMR RESET', { w: 10 }), otog(160, 606, '', ['ON', 'ARM', 'OFF'], { id: 'emer-exit-lt', label2: 'EMER EXIT LT', use: U('signs', 'EMER EXIT LT') }), text(160, 571, 'EMER EXIT', 2.8), text(160, 574.6, 'LT', 2.8)),
+    rule(605, 108, 140), text(124, 609.5, 'CALLS', 3.4),
+    G_('ovh.calls', [['MECH', 57, 630, U('calls', 'MECH')], ['FWD', 82, 630], ['MID', 107, 632], ['AFT', 131, 630], ['ALL', 57, 661, U('calls', 'ALL')], ['PURS', 82, 661], ['REST', 107, 661], ['CKPT', 131, 661], ['EMER', 156, 661]].map(([l, x, y, use]) => rp(x, y, l, { use, ...(l === 'EMER' ? { col: RED } : {}) }))),
+    rule(676, 28, 182), G_('ovh.wiper-l', osel(108, 703, 'WIPER', ['OFF', 'SLOW', 'FAST'], { id: 'wiper-capt', label2: 'WIPER CAPT', use: U('wiper', '', 0) }), rp(155, 700, 'RAIN RPLNT'))]);
+
+  // middle column
+  add('ovh.maint', 'ovh', 189, -78, 368, 64, [box(239, -28, 52, 26), op(226, -28, '', { id: 'fadec-1', label2: 'FADEC 1 GND PWR', nf: true, g: BLACK }), op(252, -28, '', { id: 'fadec-2', label2: 'FADEC 2 GND PWR', nf: true, g: BLACK }), text(239, -46, 'FADEC GND PWR', 3.2), op(288, -28, 'HYD', { g: BLACK }), op(328, -28, 'AVNCS', { g: BLACK }), op(365, -30, 'APU TEST')]);
   {
-    const items = [frame(198, 131, 344, 94), text(191, 178, ''), { k: 'vtext', x: 191.5, y: 178, t: 'FIRE' }, { k: 'vtext', x: 548.5, y: 178, t: 'FIRE' }];
-    const at = n4 ? [228, 292, 448, 512] : [245, 495];
+    const items = [{ k: 'light', x: 372, y: 61, w: 40, h: 46 }, frame(201, 133, 344, 94), { k: 'vtext', x: 195, y: 180, t: 'FIRE', size: 5.4 }, { k: 'vtext', x: 551, y: 180, t: 'FIRE', size: 5.4 }];
+    const at = n4 ? [226, 294, 452, 520] : [248, 498];
+    if (!n4) items.push(line([[292, 145], [292, 224]]), line([[453, 145], [453, 224]]), line([[292, 193], [332, 193], [332, 224]]));
     E.forEach((i) => { const x = at[i];
-      items.push(fire(x, 165, `ENG ${i + 1}`, { use: U('fire', `ENG ${i + 1} FIRE`), ...(n4 ? { w: 44 } : {}) }));
-      [0, 1].forEach((b) => items.push(pb(x + (b ? 1 : -1) * (n4 ? 14 : 22), 211, `AGENT ${b + 1}`, { id: `eng-${i + 1}-agent-${b + 1}`, ...(n4 ? { w: 16 } : {}), use: U('fire', `ENG ${i + 1} AGENT ${b + 1}`) }))); });
-    items.push(fire(370, 165, 'APU', { use: U('fire', 'APU FIRE'), ...(n4 ? { w: 44 } : {}) }), pb(n4 ? 386 : 420, 211, 'AGENT', { id: 'apu-agent', use: U('fire', 'APU AGENT'), ...(n4 ? { w: 16 } : {}) }), rp(n4 ? 352 : 308, 211, 'TEST', { use: U('fire', 'FIRE TEST'), w: 13 }));
-    add('ovh.fire', 'ovh', 180, 126, 378, 104, items);
+      items.push(fire(x, 169, `ENG ${i + 1}`, { use: U('fire', `ENG ${i + 1} FIRE`), ...(n4 ? { w: 42 } : {}) }));
+      [0, 1].forEach((b) => items.push(op(x + (b ? 1 : -1) * (n4 ? 14 : 22.5), 212, `AGENT ${b + 1}`, { id: `eng-${i + 1}-agent-${b + 1}`, ...(n4 ? { w: 16 } : {}), use: U('fire', `ENG ${i + 1} AGENT ${b + 1}`) }))); });
+    items.push(fire(373, n4 ? 169 : 181, 'APU', { use: U('fire', 'APU FIRE'), ...(n4 ? { w: 42 } : {}) }), op(n4 ? 389 : 430, 212, 'AGENT', { id: 'apu-agent', use: U('fire', 'APU AGENT'), ...(n4 ? { w: 16 } : {}) }), rp(n4 ? 352 : 312, 213, 'TEST', { use: U('fire', 'FIRE TEST'), w: 12 }));
+    add('ovh.fire', 'ovh', 189, -12, 368, 241, items, { screws: [[194, 8], [552, 8], [194, 118], [552, 118], [194, 215], [552, 215], [282, 113], [467, 113]].map(([x, y]) => [x, y, 2.4]) });
   }
   {
     const hyd = n4
-      ? [[244, 'GREEN ENG 1 PUMP', '1'], [324, 'BLUE ENG 2 PUMP', '2'], [416, 'YELLOW ENG 3 PUMP', '3'], [496, 'GREEN ENG 4 PUMP', '4']]
-      : [[256, 'GREEN ENG 1 PUMP', '1', 'GREEN'], [324, null, '1', 'YELLOW'], [420, null, '2', 'GREEN'], [488, 'YELLOW ENG 2 PUMP', '2', 'YELLOW']];
-    add('ovh.hyd-fuel', 'ovh', 180, 232, 378, 170, [frame(202, 236, 336, 52), frame(202, 290, 336, 108), { k: 'vtext', x: 191.5, y: 262, t: 'HYD' }, { k: 'vtext', x: 548.5, y: 262, t: 'HYD' }, { k: 'vtext', x: 191.5, y: 345, t: 'FUEL' }, { k: 'vtext', x: 548.5, y: 345, t: 'FUEL' },
-      hyd.map(([x, use, e, sys]) => { const nm = sys || (use || '').split(' ')[0]; return [bar(x, 242, nm, { GREEN: '#35d45c', YELLOW: '#ffb400', BLUE: '#4aa8ff' }[nm]), pb(x - 13, 272, `ENG ${e} PMP`, { id: `${nm}-eng-${e}`, use: use && U('hyd', use) }), pb(x + 13, 272, 'DISC', { id: `${nm}-disc-${e}`, g: RED })]; }),
-      flow([240, 306], [240, 326], [326, 326], [326, 303], [410, 303]), flow([326, 326], [410, 326], [410, 303]), flow([410, 326], [500, 326], [500, 306]), flow([306, 326], [306, 336]), flow([434, 326], [434, 336]),
-      pb(347, 318, 'X FEED', { use: U('fuel', 'X FEED') }), pb(389, 311, 'X FEED 2'),
-      pb(226, 350, 'L MAIN', { use: U('fuel', 'L TK PUMP 1') }), pb(252, 350, 'L STBY', { use: U('fuel', 'L TK PUMP 2') }), pb(305, 350, 'CTR L', { use: U('fuel', 'CTR TK PUMP 1') }), pb(370, 350, 'JETTISON', { g: BLACK }),
-      pb(433, 350, 'CTR R', { use: U('fuel', 'CTR TK PUMP 2') }), pb(486, 350, 'R MAIN', { use: U('fuel', 'R TK PUMP 1') }), pb(512, 350, 'R STBY', { use: U('fuel', 'R TK PUMP 2') }),
-      flow([228, 366], [228, 385], [241, 385]), flow([269, 385], [284, 385], [284, 366]), flow([454, 366], [454, 385], [467, 385]), flow([495, 385], [510, 385], [510, 366]),
-      pb(255, 384, 'CTR FEED', { id: 'ctr-feed-l', g: BLACK, use: U('fuel', 'MODE SEL') }), pb(481, 384, 'CTR FEED', { id: 'ctr-feed-r', g: BLACK }), pb(370, 384, 'REFUEL')]);
+      ? [[250, 'GREEN ENG 1 PUMP', '1'], [330, 'BLUE ENG 2 PUMP', '2'], [418, 'YELLOW ENG 3 PUMP', '3'], [498, 'GREEN ENG 4 PUMP', '4']]
+      : [[258, 'GREEN ENG 1 PUMP', '1', 'GREEN'], [328, null, '1', 'YELLOW'], [422, null, '2', 'GREEN'], [491, 'YELLOW ENG 2 PUMP', '2', 'YELLOW']];
+    add('ovh.hyd-fuel', 'ovh', 189, 231, 368, 172, [frame(203, 233, 340, 54), frame(203, 288, 340, 113), { k: 'vtext', x: 195, y: 262, t: 'HYD', size: 5 }, { k: 'vtext', x: 551, y: 262, t: 'HYD', size: 5 }, { k: 'vtext', x: 195, y: 350, t: 'FUEL', size: 5 }, { k: 'vtext', x: 551, y: 350, t: 'FUEL', size: 5 },
+      n4 ? null : [text(293, 241, 'ENG 1', 3.8), text(457, 241, 'ENG 2', 3.8)],
+      hyd.map(([x, use, e, sys]) => { const nm = sys || (use || '').split(' ')[0]; return [bar(x + 1, 241, nm, { GREEN: '#35d45c', YELLOW: '#ffb400', BLUE: '#4aa8ff' }[nm]), duo(x, 271, ['', { id: `${nm}-disc-${e}`, label2: `${nm} ENG ${e} PUMP DISC`, g: RED }], ['', { id: `${nm}-eng-${e}`, label2: `${nm} ENG ${e} PUMP`, use: use && U('hyd', use) }])]; }),
+      flow([245, 306], [245, 330]), flow([245, 319], [329, 319]), flow([329, 325], [329, 300], [397, 300]), flow([329, 325], [417, 325], [417, 304]), flow([417, 318], [502, 318]), flow([502, 306], [502, 330]), flow([308, 319], [308, 336]), flow([437, 318], [437, 336]),
+      op(350, 316, 'X FEED', { nf2: true, use: U('fuel', 'X FEED') }), op(397, 304, 'X FEED 2', { nf2: true }),
+      line([[211, 333], [211, 365], [535, 365], [535, 333]]), line([[276, 333], [276, 365]]), line([[469, 333], [469, 365]]), line([[211, 333], [535, 333]]),
+      duo(245, 351, ['L MAIN', { use: U('fuel', 'L TK PUMP 1') }], ['L STBY', { use: U('fuel', 'L TK PUMP 2') }]), op(308, 350, 'CTR L', { use: U('fuel', 'CTR TK PUMP 1') }), op(372, 350, 'JETTISON', { g: BLACK }),
+      op(436, 350, 'CTR R', { use: U('fuel', 'CTR TK PUMP 2') }), duo(501, 351, ['R MAIN', { use: U('fuel', 'R TK PUMP 1') }], ['R STBY', { use: U('fuel', 'R TK PUMP 2') }]),
+      flow([232, 366], [232, 386], [288, 386], [288, 366]), flow([458, 366], [458, 386], [513, 386], [513, 366]),
+      op(259, 385, 'CTR FEED', { id: 'ctr-feed-l', g: BLACK, use: U('fuel', 'MODE SEL') }), op(487, 385, 'CTR FEED', { id: 'ctr-feed-r', g: BLACK })]);
   }
   {
     // (the generators under their red guards, with each engine's drive)
-    const gx = n4 ? [229, 307, 429, 507] : [229, 507];
-    const gens = n4 ? E.map((i) => [gx[i], `GEN ${i + 1}`, `GEN ${i + 1}`]) : [[229, 'GEN 1A', 'GEN 1'], [307, 'GEN 1B', null], [429, 'GEN 2A', null], [507, 'GEN 2B', 'GEN 2']];
-    const bx = n4 ? [250, 322, 418, 490] : [266, 471];
-    add('ovh.elec-air', 'ovh', 180, 404, 378, 212, [frame(202, 409, 336, 104), frame(202, 517, 336, 96), { k: 'vtext', x: 191.5, y: 460, t: 'ELEC' }, { k: 'vtext', x: 548.5, y: 460, t: 'ELEC' }, { k: 'vtext', x: 191.5, y: 565, t: 'AIR' }, { k: 'vtext', x: 548.5, y: 565, t: 'AIR' },
-      [['BAT 1', 223, 'BAT 1'], ['EMER 1', 253], ['EMER 2', 283], ['BAT 2', 313, 'BAT 2'], ['BUS TIE', 370, 'BUS TIE'], ['APU GEN', 407, 'APU GEN'], ['EXT 1', 441, 'EXT PWR'], ['EXT 2', 470], ['GALLEY', 500], ['REMOTE', 525]].map(([l, x, use]) => pb(x, 432, l, { use: use && U('elec', use) })),
-      flow([229, 474], [229, 458], [352, 458]), flow([388, 458], [507, 458], [507, 474]), flow([307, 458], [307, 474]), flow([429, 458], [429, 474]), flow([268, 458], [268, 474]), flow([468, 458], [468, 474]),
-      pb(370, 460, 'AC ESS'),
-      gens.map(([x, l, use]) => [pb(x - 12, 490, 'DRIVE', { id: `drive-${l}`, g: RED }), pb(x + 12, 490, l, { use: use && U('elec', use) })]),
-      pb(268, 492, 'BUS 1'), pb(347, 492, 'TR 1'), pb(390, 492, 'TR 2'), pb(468, 492, 'BUS 2'),
-      flow([266, 546], [266, 586]), flow([266, 565], [471, 565]), flow([471, 546], [471, 586]), flow([342, 565], [342, 586]),
-      pb(238, 540, 'HOT AIR 1'), pb(500, 540, 'HOT AIR 2'),
-      sel(308, 545, 'PACK FLOW', ['LO', 'NORM', 'HI']), dim(370, 545, 'CKPT'), sel(430, 545, 'X BLEED', ['CLOSE', 'AUTO', 'OPEN']), dim(389, 594, 'CABIN'),
-      pb(238, 594, 'PACK 1', { use: U('air', 'PACK 1') }), pb(n4 ? 370 - 16 : 342, 594, 'APU BLEED', { use: U('air', 'APU BLEED') }), pb(526, 540, 'RAM AIR', { g: BLACK }), pb(n4 ? 518 : 500, 594, 'PACK 2', { use: U('air', 'PACK 2') }),
-      E.map((i) => pb(n4 ? [266, 294, 428, 470][i] : bx[i], 594, `ENG ${i + 1} BLEED`, { use: U('air', `ENG ${i + 1} BLEED`) }))]);
+    const gx = n4 ? [234, 312, 433, 512] : [234, 512];
+    const gens = n4 ? E.map((i) => [gx[i], `GEN ${i + 1}`, `GEN ${i + 1}`]) : [[234, 'GEN 1A', 'GEN 1'], [312, 'GEN 1B', null], [433, 'GEN 2A', null], [512, 'GEN 2B', 'GEN 2']];
+    add('ovh.elec-air', 'ovh', 189, 405, 368, 210, [frame(204, 408, 338, 107), frame(204, 517, 338, 96), { k: 'vtext', x: 196, y: 460, t: 'ELEC', size: 5 }, { k: 'vtext', x: 550, y: 460, t: 'ELEC', size: 5 }, { k: 'vtext', x: 196, y: 565, t: 'AIR', size: 5 }, { k: 'vtext', x: 550, y: 565, t: 'AIR', size: 5 },
+      op(225, 431, 'BAT 1', { use: U('elec', 'BAT 1') }), op(255, 431, 'EMER 1'), op(285, 431, 'EMER 2'), op(315, 431, 'BAT 2', { use: U('elec', 'BAT 2') }), op(372, 429, 'BUS TIE', { use: U('elec', 'BUS TIE') }), op(409, 431, 'APU GEN', { use: U('elec', 'APU GEN') }),
+      duo(455, 431, ['EXT 1', { use: U('elec', 'EXT PWR') }], ['EXT 2', {}]), duo(512, 431, ['GALLEY', {}], ['REMOTE', {}]),
+      flow([234, 450], [234, 470]), flow([234, 459], [352, 459]), flow([391, 459], [512, 459]), flow([512, 450], [512, 470]), flow([312, 450], [312, 470]), flow([434, 450], [434, 470]), flow([273, 459], [273, 480]), flow([352, 459], [352, 480]), flow([473, 459], [473, 480]),
+      op(371, 464, '', { id: 'ac-ess', label2: 'AC ESS FEED', w: 18, h: 18 }), text(386, 460, 'AC', 2.5), text(386, 463.4, 'ESS', 2.5), text(386, 466.8, 'FEED', 2.5),
+      gens.map(([x, l, use]) => [text(x, 447, l, 3.2), duo(x, 485, ['', { id: `drive-${l}`, label2: `${l} DRIVE DISC`, g: RED }], ['', { id: l, label2: l, use: use && U('elec', use) }])]),
+      op(273, 493, 'BUS 1'), op(352, 493, 'TR 1'), op(473, 493, 'BUS 2'),
+      flow([270, 552], [270, 590]), flow([270, 567], [476, 567]), flow([476, 552], [476, 590]), flow([345, 567], [345, 590]), { k: 'arc', x: 397, y: 567, r: 6, a0: 0, a1: 6.3, col: '#35d45c', lw: 1.6 },
+      op(270, 541, 'PACK 1', { use: U('air', 'PACK 1') }), op(476, 541, 'PACK 2', { use: U('air', 'PACK 2') }),
+      osel(312, 543, 'AIR FLOW', ['LO', 'NORM', 'HI'], { id: 'pack-flow' }), odim(373, 542, 'CKPT TEMP', { id: 'ckpt' }), odim(435, 542, 'CABIN TEMP', { id: 'cabin' }), osel(397, 590, '', ['CLOSE', 'AUTO', 'OPEN'], { id: 'x-bleed', label2: 'X BLEED' }), text(420, 578, 'X BLEED', 3),
+      op(299, 594, 'HOT AIR 1', { w: 17, h: 17 }), op(443, 594, 'HOT AIR 2', { w: 17, h: 17 }), op(n4 ? 358 : 345, 597, 'APU BLEED', { use: U('air', 'APU BLEED') }), op(513, 562, 'CAB FANS'), op(513, 597, 'RAM AIR', { g: BLACK }),
+      E.map((i) => op(n4 ? [240, 270, 476, 443][i] : [270, 476][i], n4 && i === 3 ? 562 : 597, `ENG ${i + 1} BLEED`, { ...(n4 ? { w: 17, h: 17 } : {}), use: U('air', `ENG ${i + 1} BLEED`) }))].filter((q) => !(n4 && q && q.label === 'HOT AIR 2')));
   }
-  add('ovh.lights', 'ovh', 180, 618, 378, 102, [text(238, 626, 'ANTI ICE'), text(438, 626, 'CABIN PRESS'),
-    pb(203, 646, 'WING', { use: U('antiIce', 'WING ANTI ICE') }), E.map((i) => pb((n4 ? [226, 247, 268, 289] : [233, 260])[i], 646, `ENG ${i + 1}`, { ...(n4 ? { w: 16 } : {}), id: `anti-ice-${i + 1}`, use: U('antiIce', `ENG ${i + 1} ANTI ICE`) })), pb(n4 ? 314 : 292, 646, 'PROBE', { use: U('antiIce', 'PROBE') }),
-    pb(350, 646, 'MODE SEL', { use: U('air', 'CAB PRESS MODE SEL') }), tog(384, 648, 'MAN V/S', ['UP', '', 'DN'], { use: U('air', 'MAN V/S') }), dim(418, 648, 'LDG ELEV'), pb(452, 646, 'CAB ALT'), dim(488, 648, 'OUTFLOW'), pb(526, 646, 'DITCHING', { g: BLACK, use: U('air', 'DITCHING') }),
-    line([[186, 668], [552, 668]]), text(250, 674, 'EXT LT'), text(478, 674, 'INT LT'),
-    [['STROBE', 200, 'STROBE'], ['BEACON', 224, 'BEACON'], ['WING', 248, 'WING'], ['NAV', 272, 'NAV&LOGO'], ['TURN OFF', 296, 'RWY TURN OFF'], ['LAND', 320, 'LAND'], ['NOSE', 344, 'NOSE']].map(([l, x, u]) => tog(x, 700, l, u === 'STROBE' ? ['ON', 'AUTO', 'OFF'] : u === 'LAND' ? ['ON', 'OFF', 'RET'] : u === 'NOSE' ? ['T.O', 'TAXI', 'OFF'] : ONOFF, { id: `ext-lt-${l}`, use: U('extLt', `${u} light`) })),
-    pb(372, 687, 'APU MASTER', { h: 13, id: 'apu-master', use: U('apu', 'APU MASTER') }), pb(372, 708, 'APU START', { h: 13, id: 'apu-start', use: U('apu', 'APU START') }),
-    tog(404, 700, 'BELTS', ONOFF, { use: U('signs', 'SEAT BELTS') }), tog(430, 700, 'NO SMOKE', ONOFF, { use: U('signs', 'NO SMOKING') }),
-    dim(458, 700, 'INTEG', { use: U('intLt', 'OVHD INTEG') }), dim(484, 700, 'FLOOD', { use: U('intLt', 'FLOOD') }), tog(511, 700, 'DOME', ['BRT', 'DIM', 'OFF'], { use: U('intLt', 'DOME') }), tog(537, 700, 'ANN LT', ['TEST', 'BRT', 'DIM'], { use: U('intLt', 'ANN LT') })]);
+  add('ovh.lights', 'ovh', 189, 617, 368, 156, [text(285, 626, 'ANTI ICE', 4.4), text(458, 628, 'CABIN PRESS', 4.4), line([[327, 640], [327, 668]]), line([[371, 624], [371, 668]]),
+    op(225, 655, 'WING', { use: U('antiIce', 'WING ANTI ICE') }), n4 ? E.map((i) => op([254, 274, 294, 314][i], 655, `ENG ${i + 1}`, { w: 15, nf: true, id: `anti-ice-${i + 1}`, use: U('antiIce', `ENG ${i + 1} ANTI ICE`) })) : duo(300, 655, ['ENG 1', { id: 'anti-ice-1', use: U('antiIce', 'ENG 1 ANTI ICE') }], ['ENG 2', { id: 'anti-ice-2', use: U('antiIce', 'ENG 2 ANTI ICE') }]), op(346, 655, 'PROBE', { use: U('antiIce', 'PROBE') }),
+    odim(390, 656, 'ALT TRGT', { id: 'ldg-elev' }), op(420, 658, 'ALT MODE', { id: 'mode-sel', use: U('air', 'CAB PRESS MODE SEL') }), op(457, 658, 'V/S MODE', { id: 'cab-alt' }), osel(490, 658, 'V/S TRGT', ['UP', '', 'DN'], { id: 'man-v-s', use: U('air', 'MAN V/S') }), op(527, 655, 'DITCHING', { g: BLACK, use: U('air', 'DITCHING') }),
+    rule(679, 196, 356), rule(679, 388, 520), { k: 'plabel', x: 283, y: 679, t: 'EXT LT', ground: true, size: 4 }, { k: 'plabel', x: 455, y: 679, t: 'SIGNS', ground: true, size: 4 },
+    [['STROBE', 231, 698, 'STROBE'], ['BEACON', 265, 698, 'BEACON'], ['WING', 298, 698, 'WING'], ['NAV', 333, 698, 'NAV&LOGO'], ['TURN OFF', 265, 742, 'RWY TURN OFF'], ['LAND', 298, 742, 'LAND'], ['NOSE', 333, 742, 'NOSE']].map(([l, x, y, u]) => otog(x, y, l, u === 'STROBE' ? ['ON', 'AUTO', 'OFF'] : u === 'LAND' ? ['ON', 'OFF', 'RET'] : u === 'NOSE' ? ['T.O', 'TAXI', 'OFF'] : ONOFF, { ...(u === 'LAND' ? { wide: true } : {}), id: `ext-lt-${l}`, use: U('extLt', `${u} light`) })),
+    line([[357, 690], [357, 768], [387, 768], [387, 690], [357, 690]]), { k: 'plabel', x: 372, y: 690, t: 'APU', ground: true, size: 4 }, op(372, 710, 'MASTER', { h: 17, w: 21, id: 'apu-master', use: U('apu', 'APU MASTER') }), op(372, 748, 'START', { h: 17, w: 21, id: 'apu-start', use: U('apu', 'APU START') }),
+    otog(404, 698, 'BELTS', ONOFF, { use: U('signs', 'SEAT BELTS') }), otog(438, 698, 'NO SMOKE', ONOFF, { use: U('signs', 'NO SMOKING') }), rule(722, 392, 502), { k: 'plabel', x: 447, y: 722, t: 'INT LT', ground: true, size: 4 },
+    otog(400, 742, 'STBY COMPASS', ONOFF, { use: U('intLt', 'ICE IND') }), otog(438, 742, 'DOME', ['BRT', 'DIM', 'OFF'], { use: U('intLt', 'DOME') }), otog(476, 742, 'STORM', ONOFF, { id: 'storm-lt' }), otog(513, 742, 'ANN LT', ['TEST', 'BRT', 'DIM'], { use: U('intLt', 'ANN LT') })]);
 
-  // ----- overhead, right column -----
-  add('ovh.fo-pwr', 'ovh', 560, 2, 146, 66, [text(633, 12, 'F/O EQPT POWER SUPPLY'), ['OIS', 'HUD', 'EFB', 'RMP 2', 'PC PWR'].map((l, i) => rp(581 + i * 26, 44, l, { w: 14 }))]);
-  add('ovh.cvr', 'ovh', 560, 70, 146, 58, [text(633, 78, 'CVR'), rp(584, 104, 'TEST'), { k: 'jack', x: 633, y: 104, w: 28, h: 28 }, rp(684, 104, 'ERASE')]);
-  add('ovh.gpws', 'ovh', 560, 130, 146, 138, [text(633, 176, 'SURV'), line([[566, 169], [700, 169]]), pb(590, 148, 'ELMT'), pb(626, 148, 'CREW REST'),
-    pb(584, 200, 'TAWS SYS', { use: U('gpws', 'GPWS SYS') }), pb(617, 200, 'TERR SYS', { use: U('gpws', 'GPWS TERR') }), pb(650, 200, 'G/S MODE', { use: U('gpws', 'G/S MODE') }), pb(683, 200, 'FLAP MODE', { use: U('gpws', 'FLAP MODE') }),
-    pb(584, 244, 'LDG FLAP 3', { use: U('gpws', 'LDG FLAP 3') }), pb(617, 244, 'TCAS'), pb(650, 244, 'WXR'), pb(683, 244, 'TERR STBY')]);
-  add('ovh.elec-pumps', 'ovh', 560, 270, 146, 54, [text(633, 276, 'HYD ELEC PUMPS'),
-    pb(584, 303, 'GREEN A', { g: BLACK, use: n4 ? null : U('hyd', 'BLUE ELEC PUMP') }), pb(614, 303, 'GREEN B', { use: U('hyd', 'PTU') }), pb(652, 303, 'YELLOW A', { g: BLACK, use: U('hyd', 'YELLOW ELEC PUMP') }), pb(682, 303, 'YELLOW B', { use: n4 ? U('hyd', 'BLUE ELEC PUMP') : null })]);
-  add('ovh.fctl-r', 'ovh', 560, 326, 146, 54, [text(633, 333, 'F/CTL'), pb(584, 359, 'PRIM 2', { g: BLACK, leg: 'OFF' }), pb(616, 359, 'SEC 2', { g: BLACK, leg: 'OFF' }), pb(682, 359, 'FCDC')]);
-  add('ovh.cargo-air', 'ovh', 560, 382, 146, 128, [text(633, 389, 'CARGO AIR COND'), line([[614, 400], [614, 504]]), line([[656, 400], [656, 504]]),
-    pb(588, 412, 'FWD ISOL'), pb(635, 412, 'BULK HTR'), pb(681, 412, 'AFT ISOL'), dim(588, 458, 'FWD TEMP'), dim(681, 458, 'AFT TEMP'), pb(635, 450, 'BULK ISOL'), pb(588, 494, 'FWD COOL', { h: 13 }), pb(681, 494, 'AFT COOL', { h: 13 }), pb(635, 490, 'VENT')]);
-  add('ovh.cargo-smoke', 'ovh', 560, 512, 146, 104, [text(633, 519, 'CARGO SMOKE'),
-    pb(582, 547, 'FWD AGENT', { g: RED }), pb(614, 547, 'DISCH 1'), pb(651, 547, 'AFT AGENT', { g: RED }), pb(683, 547, 'DISCH 2'),
-    ['AVNCS', 'COOLG', 'EXTRACT', 'CAB FANS'].map((l, i) => pb(582 + i * 33.6, 594, l))]);
-  add('ovh.vent', 'ovh', 560, 618, 146, 50, [pb(582, 645, 'OVBD VLV', { g: BLACK }), pb(616, 645, 'BLOWER', { g: BLACK }), pb(650, 645, 'FUEL PNL'), pb(684, 645, 'WINDOW HT')]);
-  add('ovh.wiper-r', 'ovh', 560, 670, 146, 50, [sel(650, 698, 'WIPER F/O', ['OFF', 'SLOW', 'FAST'], { use: U('wiper', '', 1) }), rp(584, 696, 'RAIN RPLNT'), rp(612, 696, 'WASH')]);
+  // right column
+  add('ovh.cb-r', 'ovh', 559, -78, 173, 151, [[['3', -55], ['4', -20], ['5', 7], ['6', 45]].map(([t, y]) => [text(572, y, t, 4.5), text(724, y, t, 4.5)]),
+    ['ELEC 3', 'ELEC 4', 'HYD 2', 'FUEL 2', 'AIR 2', 'NAV 2'].map((l, i) => cb(591 + i * 23.5, -55, l)), ['COM 2', 'SURV 2', 'FCGC', 'CDS', 'OIS'].map((l, i) => cb([591, 614.5, 638, 688, 712][i], -20, l, { id: `cb-${l}` })),
+    rule(20, 563, 728), text(646, 25.5, 'F/O EQPT POWER SUPPLY', 4.6, '#f0c98a'), G_('ovh.fo-pwr', ['OIS', 'HUD', 'EFB', 'RMP 2', 'PC PWR'].map((l, i) => cb(591 + i * 23.5, 45, l))), stub(708.5, 45)]);
+  add('ovh.cvr', 'ovh', 559, 75, 173, 61, [text(650, 81, 'CVR', 4.4), rp(593, 106, 'TEST'), { k: 'jack', x: 650, y: 107, w: 30, h: 40 }, { k: 'vtext', x: 671, y: 107, t: 'HEADSET', size: 2.7 }, rp(705, 106, 'ERASE')]);
+  add('ovh.gpws', 'ovh', 559, 138, 173, 185, [rule(172, 564, 728), { k: 'plabel', x: 613, y: 172, t: 'SURV', ground: true, size: 4.2 }, op(595, 199, 'TAWS SYS', { use: U('gpws', 'GPWS SYS') }), op(631, 199, 'TERR SYS', { use: U('gpws', 'GPWS TERR') }),
+    rule(217, 564, 728), op(595, 245, 'G/S MODE', { use: U('gpws', 'G/S MODE') }), op(630, 245, 'FLAP MODE', { use: U('gpws', 'FLAP MODE') }), op(665, 245, 'LDG FLAP 3', { use: U('gpws', 'LDG FLAP 3') }), rule(264, 564, 728),
+    G_('ovh.elec-pumps', { k: 'plabel', x: 643, y: 264, t: 'HYD ELEC PMPS', ground: true, size: 3.4 }, bar(615, 274, 'GREEN', '#35d45c'), bar(677, 274, 'YELLOW', '#ffb400'),
+      duo(615, 298, ['', { id: 'green-a', label2: 'GREEN ELEC PUMP A', g: BLACK, use: n4 ? null : U('hyd', 'BLUE ELEC PUMP') }], ['', { id: 'green-b', label2: 'GREEN ELEC PUMP B', use: U('hyd', 'PTU') }]), duo(677, 298, ['', { id: 'yellow-a', label2: 'YELLOW ELEC PUMP A', g: BLACK, use: U('hyd', 'YELLOW ELEC PUMP') }], ['', { id: 'yellow-b', label2: 'YELLOW ELEC PUMP B', use: n4 ? U('hyd', 'BLUE ELEC PUMP') : null }]))]);
+  add('ovh.right', 'ovh', 559, 325, 173, 397, [
+    G_('ovh.fctl-r', text(645, 333, 'F/CTL', 4.4), op(589, 360, 'PRIM 2', { g: BLACK, leg: 'OFF' }), op(622, 360, 'SEC 2', { g: BLACK, leg: 'OFF' }), line([[653, 342], [653, 372]]), op(686, 355, 'FCDC')), rule(382, 563, 728), { k: 'plabel', x: 641, y: 382, t: 'CARGO AIR COND', ground: true, size: 3.6 },
+    G_('ovh.cargo-air', line([[621, 388], [621, 510]]), line([[662, 388], [662, 510]]), op(601, 411, 'FWD ISOL'), op(642, 411, 'BULK ISOL'), op(684, 411, 'AFT ISOL'), odim(601, 453, 'FWD TEMP'), odim(684, 453, 'AFT TEMP'), op(601, 495, 'FWD COOL', { h: 15 }), op(684, 495, 'AFT COOL', { h: 15 })), rule(514, 563, 728),
+    G_('ovh.cargo-smoke', { k: 'plabel', x: 631, y: 514, t: 'CARGO SMOKE', ground: true, size: 3.8 }, line([[674, 520], [674, 566]]), op(588, 545, 'FWD', { id: 'fwd-agent', label2: 'FWD CARGO AGENT', g: RED }), op(655, 545, 'AFT', { id: 'aft-agent', label2: 'AFT CARGO AGENT', g: RED }), op(691, 545, 'DISCH', { id: 'disch-1' }), rule(569, 563, 728),
+      ['AVNCS', 'COOLG', 'EXTRACT', 'CAB FANS'].map((l, i) => op(586 + i * 34.7, 592, l))),
+    G_('ovh.vent', rule(611, 563, 728), { k: 'plabel', x: 598, y: 611, t: 'VENT', ground: true, size: 4 }, box(598.5, 638, 50, 26), op(586, 638, '', { id: 'ovbd-vlv', label2: 'VENT OVBD VLV', nf: true, g: BLACK }), op(611, 638, '', { id: 'blower', label2: 'VENT BLOWER', nf: true, g: BLACK }), op(656, 638, 'FUEL PNL'), op(690, 638, 'WINDOW HT', { g: BLACK })),
+    rule(666, 563, 728), G_('ovh.wiper-r', osel(637, 702, 'WIPER', ['OFF', 'SLOW', 'FAST'], { id: 'wiper-f-o', label2: 'WIPER F/O', use: U('wiper', '', 1) }), rp(585, 698, 'RAIN RPLNT'))]);
 
   // ----- the pedestal's front: the two keyboard and cursor units (KCCU) either side of the thrust levers, the radio
   // panels behind them, the engine and ECAM panel between those. `go`: what a key does (run below: k: the flight
@@ -197,7 +208,7 @@ export function plates(nEng) {
       [['SPACE', 'k:SP', 157], ['', null, 157], ['', null, 170], ['', null, 170], ['', null, 181], ['', null, 181], ['KBD', 'm:BIG', 197], ['ESC', 'k:ESC', 197]].map(([t, go, y], k) => key(N(0) + 4.5 + (k % 2) * 18.5, y, t, { w: 16, h: 9.5, id: `pad-${k + 1}${t ? `-${t}` : ''}`, go })),
       line([[N(0) - 4, 189], [N(2) + 5, 189]], '#e9edf1', 1), text(N(2) + (i ? 0 : 1), 193 + 13, `KCCU ${i + 1}`, 2.6)]);
   }
-  add('ped.thrust', 'fore', 186, 0, 148, 250, [solid('quadrant', 260, 120, { nEng }), ...E.map((i) => solid('thrust', 260 + (n4 ? [-32, -11, 11, 32] : [-19.5, 19.5])[i], 108, { lever: 'thrust', i, wide: n4 ? 18 : 35 })),
+  add('ped.thrust', 'fore', 186, 0, 148, 250, [solid('quadrant', 260, 120, { nEng }), ...E.map((i) => solid('thrust', 260 + (n4 ? [-32, -11, 11, 32] : [-21, 21])[i], 108, { lever: 'thrust', i, wide: n4 ? 18 : 25 })),
     ...['TOGA', 'FLX/MCT', 'CL', '', '0', 'REV'].map((t, k) => text(196 + (k % 3) * 24, 20 + Math.floor(k / 3) * 10, t, 5))], { bare: true });
   const rmp = (i, surf, x0, y0, sy) => {
     const Y = (y) => y0 + y * sy, X = (x) => x0 + x, r = (k) => `r${i}:${k}`, C = [20.4, 37, 53.4], K = [69.3, 83.5, 97.7];
@@ -243,13 +254,13 @@ export function plates(nEng) {
     frame(100, 5.5, 46, 6), text(123, 8.6, 'GND SPLRS    ARMED', 2.8), ...[-1, 1].map((d) => line([[123 + d * 11, 22], [123 + d * 11, 70]], '#e9edf1', 0.6)), ['RET', '', '1/2', '', 'FULL'].map((l, i) => [-1, 1].map((d) => [line([[123 + d * 11, 22 + i * 12], [123 + d * 13.5, 22 + i * 12]], '#e9edf1', 0.6), text(123 + d * 18.5, 22 + i * 12, l, 3)])),
     solid('sb', 123, 46, { lever: 'sb' })]);
   add('ped.surv', 'aft', 160, 3, 140, 82, [text(228, 7, 'TCAS', 3.6), text(184, 6, 'WXR', 3.4), text(275, 6, 'WXR', 3.4), line([[201, 5], [201, 83]]), line([[258, 5], [258, 83]]), line([[203, 29.5], [256, 29.5]]), line([[203, 51.5], [256, 51.5]]),
-    [['c', 184, 'CAPT'], ['f', 275, 'F/O']].map(([w, x, who]) => [{ k: 'vtext', x: x + (w === 'c' ? -18 : 18), y: 44, t: who, size: 3.4 }, dim(x, 20, 'ELEVN', { id: `elevn-${w}`, small: true, w: 16, h: 16 }), dim(x, 44.5, 'GAIN', { id: `gain-${w}`, small: true, w: 16, h: 16 }), dim(x, 69, 'VD AZIM', { id: `vd-azim-${w}`, small: true, w: 16, h: 16 })]),
+    [['c', 184, 'CAPT'], ['f', 275, 'F/O']].map(([w, x, who]) => [{ k: 'vtext', x: x + (w === 'c' ? -18 : 18), y: 44, t: who, size: 3.4 }, dim(x, 20, 'ELEVN', { id: `elevn-${w}`, smooth: true, w: 17, h: 17 }), dim(x, 44.5, 'GAIN', { id: `gain-${w}`, smooth: true, w: 17, h: 17 }), dim(x, 69, 'VD AZIM', { id: `vd-azim-${w}`, smooth: true, w: 17, h: 17 })]),
     key(212, 15, 'ABV', { w: 14, h: 9.5, tcas: 'ABV', go: 'x:ABV' }), key(212, 25.5, 'BLW', { w: 14, h: 9.5, tcas: 'BLW', go: 'x:BLW' }), key(247, 18.5, '', { w: 15, h: 10.5, id: 'spare', ring: true }),
     text(229, 33.5, 'G/S MODE', 2.9), pb(229, 42.5, '', { id: 'gs-mode', g: BLACK, w: 15, h: 10.5, use: U('gpws', 'G/S MODE') }),
     [['wxr', 60, 'WXR'], ['xpdr', 75.5, 'XPDR']].map(([w, y, t]) => [key(212, y, 'SYS1', { id: `${w}-sys1`, w: 15, h: 10, ring: true, green: true, go: `s:${w}1` }), text(229.5, w === 'wxr' ? y : y - 2, t, 2.9), key(247, y, 'SYS2', { id: `${w}-sys2`, w: 15, h: 10, ring: true, green: true, go: `s:${w}2` })]), text(229.5, 77.2, 'TCAS', 2.9)]);
   add('ped.flaps', 'aft', 302, 3, 148, 92, [text(425, 48, 'FLAPS', 4.4), { k: 'slot', x: 365, y: 49, w: 15, h: 78 }, solid('arcs', 365, 49), ['0', '1', '2', '3', 'FULL'].map((l, i) => [-1, 1].map((d) => text(365 + d * 14, 17 + i * 16, l, l.length > 1 ? 2.7 : 3.6))), solid('flaps', 365, 49, { lever: 'flaps' })]);
   add('ped.park-brk', 'aft', 10, 87, 290, 146, [line([[16, 146], [209, 146]]), line([[127, 146], [127, 229]]), line([[209, 93], [209, 229]]), line([[209, 134.5], [280, 134.5]]), line([[209, 184], [280, 184]]),
-    text(66, 93.5, 'PARK BRK', 4), { k: 'arc', x: 53, y: 122, r: 25, a0: -Math.PI / 2, a1: 0 }, text(47, 98, 'OFF', 3), text(83.5, 122, 'ON', 3), sel(53, 122, 'PARK BRK', ['OFF', 'ON'], { park: true, w: 34, h: 70, tbar: true, angs: [Math.PI / 2, 0], bare: true }),
+    text(66, 93.5, 'PARK BRK', 4), { k: 'arc', x: 53, y: 122, r: 25, a0: -Math.PI / 2, a1: 0 }, text(47, 98, 'OFF', 3), text(83.5, 122, 'ON', 3), sel(53, 122, 'PARK BRK', ['OFF', 'ON'], { park: true, w: 28, h: 56, tbar: true, angs: [Math.PI / 2, 0], bare: true }),
     text(105, 97.5, 'ACCU', 2.9), text(105, 101.2, 'REINFLATE', 2.9), rp(105, 111, '', { id: 'accu', label2: 'ACCU REINFLATE' }), { k: 'gauge', x: 162, y: 118.5, r: 23 },
     text(66, 152, 'L/G GRVTY EXTN', 3.6), { k: 'haz', x: 67, y: 188, w: 80, h: 58 }, pb(67, 188, 'L/G GRVTY EXTN', { id: 'lg-gravity', w: 42, h: 16, haz: true, leg: 'DOWN', bare: true }), ['RESET', 'OFF', 'DOWN'].map((l, i) => text(118, 171.5 + i * 14.2, l, 2.6)),
     text(168, 151.5, 'CKPT LT', 3.6), dim(147, 172, 'FLOOD LT', { above: true, use: U('intLt', 'FLOOD') }), dim(189, 172, 'INTEG LT', { above: true, use: U('intLt', 'OVHD INTEG') }), dim(147, 211, 'DOME LT', { above: true }), text(147, 225.5, 'STORM', 2.7), dim(189, 211, 'DU MASTER BRT', { above: true, use: U('dispBright', 'UPPER DISP') }),
@@ -303,38 +314,49 @@ export function plates(nEng) {
       text(X(54), 47.4, 'SIDESTICK', 2.6), text(X(54), 50.8, 'PRIORITY', 2.6), pb(X(54), 63.5, '', { id: 'sidestick', label2: 'SIDESTICK PRIORITY', w: 17, h: 17, leg: i ? 'F/O' : 'CAPT' }), text(X(84), 51, 'CHRONO', 2.8), rp(X(84), 63, '', { id: 'chrono', label2: 'CHRONO', w: 15.5, holes: true, use: U('clock', 'CHR') })],
     { out: [[1, 8], [14, 11], [28, 20], [45, 32], [62, 42.5], [80, 48], [118.5, 48], [118.5, 81], [1, 81]].map(([k, y]) => [X(k), y]), screws: [[X(38), 74], [X(6), 16], [X(112), 54], [X(112), 75]] });
     put(`gs.${who}-blank`, 120.5, 267, 48, 33, [], { screws: [[X(127), 64.5], [X(225), 64.5], [X(261), 64.5]] });
-    put(`gs.${who}`, 269, 557, 48, 33, [text(X(289), 51.6, 'ATC MSG', 2.6), pb(X(289), 65.5, '', { id: 'atc-msg', label2: 'ATC MSG', w: 16.5, h: 16.5 }), pb(X(366), 65.5, '', { id: 'map-lt', label2: 'MAP LT', w: 15.5, h: 15.5, ring: true }), text(X(366), 51.4, 'MAP LT', 2.4),
-      text(X(403), 51.2, 'READING LT', 2.6), dim(X(403), 65, '', { id: 'reading', label2: 'READING LT', w: 16.5, h: 16.5, ends: ['OFF', 'BRT'] }), text(X(447), 51.4, 'FLOOR LT', 2.4), rp(X(447), 65, '', { id: 'floor-lt', label2: 'FLOOR LT', w: 14, holes: true })],
+    put(`gs.${who}`, 269, 557, 48, 33, [pb(X(289), 65.5, '', { id: 'atc-msg', label2: 'ATC MSG', w: 16.5, h: 16.5, bare: true }), pb(X(366), 65.5, '', { id: 'autoland', label2: 'AUTOLAND', w: 15.5, h: 15.5, leg: 'AUTO\u00a0LAND', bare: true }),
+      text(X(403), 51.2, 'LOUDSPEAKER', 2.6), dim(X(403), 65, '', { id: 'loudspeaker', label2: 'LOUDSPEAKER', w: 18, h: 18, ends: ['OFF', 'MAX'] }), text(X(447), 51.4, 'MIC', 2.6), rp(X(447), 65, '', { id: 'mic', label2: 'MIC: the hand microphone\'s socket', w: 14, holes: true })],
     { screws: [[X(275), 54], [X(309), 64.5], [X(428), 64.5], [X(480), 64.5], [X(550), 64.5]] });
   }
 
   // ----- the main panel: a frame round each display unit; the strips beside the middle one, the panels at its ends -----
-  for (const d of ['du0', 'du1', 'du2', 'du3', 'du4']) add(`main.${d}`, d, 0, 0, 347, 236, [solid('duframe', 173.5, 118, { top: 22, bot: 11 })], { bare: true });
-  add('main.du5', 'du5', 0, 0, 349, 236, [solid('duframe', 174.5, 118, { top: 11, bot: 22 })], { bare: true });
-  add('main.switching', 'stripL', 0, 0, 68, 236, [{ k: 'placard', x: 34, y: 45, w: 54, h: 56 }, text(34, 132.5, 'AIR DATA', 4.2),
-    sel(34, 161, '', ['CAPT', 'NORM', 'F/O'], { id: 'air-data', label2: 'AIR DATA', w: 25, h: 25, angs: cw(-62, 0, 62), use: U('switching', 'AIR DATA') }), line([[6, 179.5], [62, 179.5]], '#c5ccd3', 0.6), text(34, 186.5, 'ATT HDG', 4.2),
-    sel(34, 213, '', ['CAPT', 'NORM', 'F/O'], { id: 'att-hdg', label2: 'ATT HDG', w: 25, h: 25, angs: cw(-62, 0, 62), use: U('switching', 'ATT HDG') })],
-  { screws: [[5, 8], [63, 8], [14, 75], [54, 75], [5, 118], [63, 118], [5, 229], [63, 229]] });
-  add('main.brakes', 'stripR', 0, 0, 68, 121, [text(20, 19.5, 'BRK FAN', 3), pb(20, 35, '', { id: 'brk-fans', label2: 'BRK FAN', w: 17, h: 17 }), text(48, 16.5, 'A/SKID', 3), tog(48, 34, '', ONOFF, { id: 'a-skid', use: U('askid', 'A/SKID') }),
-    text(31, 57, 'AUTO BRK', 3.8), sel(31, 76, '', ['DISARM', 'LO', 'MED', 'HI'], { id: 'auto-brk', label2: 'AUTO BRK', abrk: true, w: 22, h: 22, angs: cw(-75, -25, 25, 75) }),
-    pb(31, 105, 'RTO', { id: 'rto', label2: 'RTO: the brakes at their most if the take-off is broken off', w: 15, h: 13, bare: true, use: U('autobrk', 'AUTO BRK MAX') }), text(15, 105, 'RTO', 3)], { screws: [[10, 8, 4], [58, 8, 4], [9, 113], [55, 113]] });
+  // (on each frame a pair of keys for each half of its screen: ▼ darker, ▲ brighter)
+  const keys2 = (cx, y, halves) => halves.map(([id, tip, use], h) => [-1, 1].map((q) => solid('pill', cx + (h ? -1.5 : -75) + q * 14, y, { id: `${id}-${q < 0 ? 'down' : 'up'}`, label: `${tip} ${q < 0 ? 'darker' : 'brighter'}`, can: true, w: 14, h: 6.4, up: q, use })));
+  [['du0', [['ois-l', 'OIS'], ['ois-r', 'OIS']]], ['du1', [['pfd', 'PFD', U('bright', 'PFD', 0)], ['nd', 'ND', U('bright', 'ND', 0)]]], ['du2', [['ewd', 'E/WD', U('dispBright', 'UPPER DISP')], ['sd', 'SD', U('dispBright', 'LOWER DISP')]]], ['du3', [['nd', 'ND', U('bright', 'ND', 1)], ['pfd', 'PFD', U('bright', 'PFD', 1)]]], ['du4', [['ois-l', 'OIS'], ['ois-r', 'OIS']]]]
+    .forEach(([d, halves]) => add(`main.${d}`, d, 0, 0, 347, 236, [solid('duframe', 173.5, 118, { top: 22, bot: 11 }), keys2(173.5, 8.5, halves)], { bare: true }));
+  add('main.du5', 'du5', 0, 0, 349, 236, [solid('duframe', 174.5, 118, { top: 11, bot: 22 }), keys2(174.5, 227.5, [['mfd-l', 'MFD'], ['mfd-r', 'MFD']])], { bare: true });
+  add('main.switching', 'stripL', 0, 0, 68, 236, [{ k: 'placard', x: 34, y: 45, w: 52, h: 58 }, [[104, 'ATT HDG', ['CAPT ON\nSTBY', 'NORM', 'F/O ON\nSTBY'], 'ATT HDG'], [152, 'AIR DATA', ['CAPT ON\nBKUP', 'AUTO', 'F/O ON\nBKUP'], 'AIR DATA'], [200, 'FMS', ['BOTH\nON 2', 'NORM', 'BOTH\nON 1'], null]].map(([y, t, opts, u], i) => [
+    i ? line([[5, y - 17.5], [63, y - 17.5]], '#c5ccd3', 0.6) : null, text(34, y - 11.5, t, 4), sel(34, y + 12, '', opts, { id: t, label2: t, w: 22, h: 22, fs: 2.3, angs: cw(-62, 0, 62), use: u && U('switching', u) })])],
+  { screws: [[5, 8], [63, 8], [13, 79], [55, 79], [5, 118], [63, 118], [5, 229], [63, 229], [18, 230, 2.2], [50, 230, 2.2]] });
+  add('main.brakes', 'stripR', 0, 0, 68, 121, [text(20, 20.5, 'BRK FAN', 3.2), pb(20, 35, '', { id: 'brk-fans', label2: 'BRK FAN', w: 18, h: 18 }), text(49, 19, 'ANTI SKID', 3), text(49, 47.5, 'OFF', 3), tog(49, 34, '', ONOFF, { id: 'a-skid', label2: 'ANTI SKID', bare: true, use: U('askid', 'A/SKID') }),
+    text(14, 58, 'RWY', 3), text(14, 61.8, 'COND', 3), text(52, 58, 'BRAKING', 3), text(52, 61.8, 'ACTION', 3), { k: 'arc', x: 32, y: 75, r: 14, a0: -2.2, a1: -0.95 }, knob(32, 75, 'rwy-cond', 'RWY COND / BRAKING ACTION: turn it, how hard the automatic brake brakes (LO, MED, MAX)', { abrk: true, w: 22, h: 22 }),
+    pb(29, 104, '', { id: 'a-brk', label2: 'A-BRK: the automatic brake armed or off', w: 17, h: 15, leg: 'A-BRK', go: 'B:ARM', nf: true })], { screws: [[10, 8, 4], [58, 8, 4], [9, 104], [53, 104], [35, 24, 1.8]] });
   add('main.gear', 'stripR', 0, 123, 68, 113, [{ k: 'frame', x: 8, y: 128, w: 52, h: 102 }, text(47, 141, 'UP', 4), text(47, 218, 'DOWN', 4), arrow(47, 172, 148), arrow(47, 180, 211), { k: 'slot', x: 24, y: 180, w: 12, h: 78 }, solid('gear', 24, 180, { id: 'gear', label: 'Landing gear lever (G)', can: true, lever: 'gear', go: 'g:GEAR', w: 22, h: 90 })],
     { screws: [[12, 129, 3.6], [57, 129, 3.6], [12, 229, 3.6], [57, 229, 3.6]] });
   for (const i of [0, 1]) {
     // (outboard: the knobs; beside the screen: the information system's switches)
     const X = (x) => (i ? 90 - x : x), cut = [[0, 52], [90, 18], [90, 236], [0, 236]].map(([x, y]) => [X(x), y]);
-    add(`main.${i ? 'fo' : 'capt'}-lt`, i ? 'sideR' : 'sideL', 0, 18, 90, 218, [{ k: 'frame', x: X(68) - 18, y: 92, w: 36, h: 88 }, plabel(X(68), 92, 'OIS'),
-      dim(X(27), 112, '', { id: 'pfd', label2: 'PFD brightness', w: 21, h: 21, ends: ['OFF', 'BRT'], use: U('bright', 'PFD', i) }), text(X(27), 95.5, 'PFD', 3), dim(X(27), 156, '', { id: 'nd', label2: 'ND brightness', w: 21, h: 21, ends: ['OFF', 'BRT'], use: U('bright', 'ND', i) }), text(X(27), 139.5, 'ND', 3),
-      text(X(27), 183, 'FOOT WARMER', 2.6), tog(X(27), 200, '', ONOFF, { id: 'foot-warmer', label2: 'FOOT WARMER' }), tog(X(68), 114, '', ['NORM', 'ALTN'], { id: 'ois', label2: 'OIS' }), text(X(68), 137.6, 'KEYBOARD', 2.5), text(X(68), 141, 'ON OIS', 2.5), pb(X(68), 157, '', { id: 'keyboard', label2: 'KEYBOARD ON OIS', w: 19, h: 19 })],
+    add(`main.${i ? 'fo' : 'capt'}-lt`, i ? 'sideR' : 'sideL', 0, 18, 90, 218, [{ k: 'frame', x: X(68) - 15, y: 84, w: 30, h: 82 }, plabel(X(68), 84, 'OIS'),
+      ['MAP LT', 'CONSOLE LT'].map((t, k) => [text(X(27), 92 + k * 45, t, 3), dim(X(27), 109 + k * 45, '', { id: t, label2: t, w: 21, h: 21, ends: ['OFF', 'BRT'] })]),
+      text(X(27), 181, 'PEDALS LT', 3), text(X(27), 185, 'ON', 2.8), tog(X(27), 199, '', ONOFF, { id: 'pedals-lt', label2: 'PEDALS LT', bare: true }), text(X(27), 214, 'OFF', 2.8),
+      text(X(68), 95.5, 'AVNCS', 2.8), tog(X(68), 108, '', ['AVNCS', 'EFB'], { id: 'ois', label2: 'OIS source', bare: true }), text(X(68), 121, 'EFB', 2.8), text(X(68), 132, 'VIEW', 2.8), text(X(68), 135.8, 'OFFSIDE', 2.8), pb(X(68), 150, '', { id: 'view-offside', label2: 'VIEW OFFSIDE', w: 18, h: 18 })],
     { out: cut, screws: [[X(6), 58], [X(22), 62], [X(83), 30], [X(83), 128], [X(6), 229], [X(48), 229], [X(83), 229]] });
   }
   // ----- beside the lower screen: the standby instrument on the left, a blanking cover on the right -----
-  add('low.l', 'low', 28, 4, 100, 235, [solid('sfd', 81, 67.5), ...[[61, 'plus', '+'], [75, 'minus', '-']].map(([x, id, t]) => key(x, 31.6, t, { w: 10, h: 4.6, id: `sfd-${id}`, label: `Standby instrument ${t}`, lift: 0.0085 })), key(101, 31.6, 'LS', { w: 10, h: 4.6, id: 'sfd-ls', label: 'Standby instrument LS', lift: 0.0085 }),
-    ...[['BUG', 52], ['RST', 68], ['BRT', 84]].map(([t, y]) => key(43.5, y, t, { w: 6.5, h: 9, id: `sfd-${t.toLowerCase()}`, label: `Standby instrument ${t}`, lift: 0.0085 })), knob(113.5, 103, 'sfd-baro', 'Standby instrument: its baro reference', { w: 12, h: 12, lift: 0.0085 }),
-    text(61, 121.5, 'DISPLAY', 2.7), text(61, 125, 'CYCLE', 2.7), pb(61, 138, '', { id: 'display-cycle', label2: 'DISPLAY CYCLE', w: 17, h: 17 }), text(97, 121.5, 'CAPT OIS', 2.7), text(97, 125, 'ON CENTER', 2.7), pb(97, 138, '', { id: 'capt-ois', label2: 'CAPT OIS ON CENTER', w: 17, h: 17 })],
-  { out: [[28, 4], [128, 4], [128, 239], [42, 239], [28, 100]], screws: [[50, 11], [106, 11], [79, 131], [47, 210], [113, 210], [54, 232], [108, 232]] });
-  add('low.r', 'low', 484, 4, 106, 235, [solid('cover', 535, 74, { w: 88, h: 80 }), text(519, 121.5, 'F/O OIS', 2.7), text(519, 125, 'ON CENTER', 2.7), pb(519, 138, '', { id: 'fo-ois', label2: 'F/O OIS ON CENTER', w: 17, h: 17 }), text(555, 121.5, 'DISPLAY', 2.7), text(555, 125, 'CYCLE', 2.7), pb(555, 138, '', { id: 'display-cycle', label2: 'DISPLAY CYCLE', w: 17, h: 17 })],
-    { out: [[484, 4], [590, 4], [590, 100], [576, 239], [484, 239]], screws: [[504, 11], [562, 11], [537, 131], [497, 210], [565, 210], [504, 232], [562, 232]] });
+  const sfd = (cx, i) => { // (its housing with the keys round the screen, its baro knob, the two pushbuttons under it)
+    const n = i ? 'sfd2' : 'sfd', X = (d) => cx + d, K = (d, y, id, t, w, h) => key(X(d), y, t, { w, h, id: `${n}-${id}`, label: `Standby instrument ${id.toUpperCase()}`, lift: 0.0085 }), P2 = i ? [['F/O OIS', 'ON CENTER', 'fo-ois'], ['DISPLAY', 'CYCLE', 'display-cycle']] : [['DISPLAY', 'CYCLE', 'display-cycle'], ['CAPT OIS', 'ON CENTER', 'capt-ois']];
+    return [solid('sfd', cx, 67.5), K(-20, 31.6, 'plus', '+', 10, 4.6), K(-6, 31.6, 'minus', '-', 10, 4.6), K(20, 31.6, 'ls', 'LS', 10, 4.6), K(-37.5, 52, 'bug', 'BUG', 6.5, 9), K(-37.5, 68, 'rst', 'RST', 6.5, 9), K(-37.5, 84, 'brt', 'BRT', 6.5, 9),
+      knob(X(32.5), 103, `${n}-baro`, 'Standby instrument: its baro reference', { w: 12, h: 12, lift: 0.0085 }), P2.map(([a, b2, id], k) => [text(X(k ? 18 : -18), 121.5, a, 2.7), text(X(k ? 18 : -18), 125, b2, 2.7), pb(X(k ? 18 : -18), 138, '', { id, label2: `${a} ${b2}`, w: 17, h: 17 })])];
+  };
+  add('low.l', 'low', 28, 4, 100, 235, sfd(81, 0), { out: [[28, 4], [128, 4], [128, 239], [42, 239], [28, 100]], screws: [[50, 11], [106, 11], [79, 131], [47, 210], [113, 210], [54, 232], [108, 232]] });
+  add('low.r', 'low', 484, 4, 106, 235, sfd(537, 1), { out: [[484, 4], [590, 4], [590, 100], [576, 239], [484, 239]], screws: [[504, 11], [566, 11], [537, 131], [497, 210], [565, 210], [504, 232], [562, 232]] });
+
+  // ----- the console's front under the information system: the window's and the pilot's heating -----
+  for (const i of [0, 1]) { // (its outboard edge first on the left)
+    const X = (x) => (i ? 105 - x : x);
+    add(`side.heat-${i + 1}`, i ? 'heatR' : 'heatL', 0, 0, 105, 90, [text(X(33), 9, 'LAT WINDOW DEFOG', 3), dim(X(33), 26, '', { id: 'window-defog', label2: 'LAT WINDOW DEFOG', w: 18, h: 18, ends: ['OFF', 'MAX'] }), text(X(33), 49, 'FOOT HEAT', 3), dim(X(33), 66, '', { id: 'foot-heat', label2: 'FOOT HEAT', w: 18, h: 18, ends: ['OFF', 'MAX'] })],
+      { screws: [[X(8), 8], [X(98), 8], [X(8), 82], [X(98), 82]] });
+  }
   return P;
 }
 
@@ -342,7 +364,7 @@ export function plates(nEng) {
 const T_ = 0.0035; // (how thick: the raised face)
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const FACE = { ovh: '#5c6671', fore: '#646d78', aft: '#646d78', stripL: '#646d78', stripR: '#646d78', sideL: '#646d78', sideR: '#646d78', gsL: '#535d69', gsR: '#535d69', gsM: '#535d69', low: '#646d78', ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [`du${d}`, '#646d78'])) };
+const FACE = { ovh: '#5c6671', fore: '#646d78', aft: '#646d78', stripL: '#646d78', stripR: '#646d78', sideL: '#646d78', sideR: '#646d78', heatL: '#454e58', heatR: '#454e58', gsL: '#535d69', gsR: '#535d69', gsM: '#535d69', low: '#646d78', ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [`du${d}`, '#646d78'])) };
 const FONT = 'system-ui, sans-serif', PRESS = 0.0028;
 
 // the A320-family control a `use` names
@@ -449,6 +471,7 @@ export function run(go, side, up = true, o = {}) {
   if (kind === 'n') { const n = ndOf(Number(k[1])), j = Number(k[0]) - 1; if (n) n.needle[j] = { OFF: 'VOR', VOR: 'ADF' }[n.needle[j]] || 'OFF'; return; } // (a bearing needle)
   if (kind === 'a') { if (FG.fmgc) FG.fmgc.push('vs'); return; } // (level off)
   if (kind === 'g') { if (A.gear) A.gear(); return; }
+  if (kind === 'B') { const at = abrkAt(); abrkTo(at ? 0 : 2); return; } // (A-BRK: the automatic brake armed, or off again)
   if (kind === 's') { A.sys[k.slice(0, -1)] = Number(k.slice(-1)); return; }
   if (kind === 'x') { const R = radio(); if (R) FG.systems.set('traffic', R.xpdr.traffic === k ? 'ALL' : k); return; }
   if (kind === 'm') {
@@ -459,12 +482,12 @@ export function run(go, side, up = true, o = {}) {
   A.mfd[side] = 'FMS';
   if (FG.mcdu) FG.mcdu.press(kind, k === '↑↓' ? (up ? '↑' : '↓') : k);
 }
-const goOn = (go) => { const [a, k] = go.split(':'), R = radio(), F = FG.fmgc && FG.fmgc.F; return a === 'n' ? !!ndOf(Number(k[1])) && ndOf(Number(k[1])).needle[Number(k[0]) - 1] !== 'OFF' : a === 'a' ? !!F && /^ALT/.test(F.vert || '') : a === 's' ? A.sys[k.slice(0, -1)] === Number(k.slice(-1)) : a === 'x' ? !!R && R.xpdr.traffic === k : a[0] === 'r' && k === 'STBY' ? A.rmp[Number(a[1])].stby : false; };
+const goOn = (go) => { const [a, k] = go.split(':'), R = radio(), F = FG.fmgc && FG.fmgc.F; return a === 'B' ? abrkAt() > 0 : a === 'n' ? !!ndOf(Number(k[1])) && ndOf(Number(k[1])).needle[Number(k[0]) - 1] !== 'OFF' : a === 'a' ? !!F && /^ALT/.test(F.vert || '') : a === 's' ? A.sys[k.slice(0, -1)] === Number(k.slice(-1)) : a === 'x' ? !!R && R.xpdr.traffic === k : a[0] === 'r' && k === 'STBY' ? A.rmp[Number(a[1])].stby : false; };
 
 // a control: what it shows, what a click on it does
 function control(it, plate, find) {
   const c = { ...it, x: it.x - plate.x, y: it.y - plate.y, press0: 0, open: 0, openT: 0, ang: null };
-  c.id = `${plate.id}.${slug(it.id || it.label || it.k)}`;
+  c.id = `${it.gid || plate.id}.${slug(it.id || it.label || it.k)}`;
   const side = /-2$/.test(plate.id) ? 1 : 0;
   c.u = find(it.use);
   if (it.fine) c.angs = it.opts.map((_, i) => 1.35 - (2.7 * i) / (it.opts.length - 1));
@@ -473,7 +496,6 @@ function control(it, plate, find) {
   const nOpt = it.opts ? it.opts.length : 0;
   const cur = () => { // (a selector's or toggle's position)
     if (it.park) return FG.pilot.state && FG.pilot.state.parking ? 1 : 0;
-    if (it.abrk) return abrkAt();
     if (u && u.opts) return Math.max(0, u.opts.findIndex((o) => String(o[0]) === String(u.get())));
     return s.at ?? (it.spring || nOpt === 3 || it.opts[1] === 'OFF' ? 1 : 0);
   };
@@ -484,7 +506,7 @@ function control(it, plate, find) {
   // the two legends of a pushbutton
   c.legends = () => {
     if (u && (u.top || u.bot)) return [u.top && u.top(), u.bot && u.bot()];
-    return [null, { t: it.leg || 'ON', col: it.leg === 'OFF' ? 'white' : 'blue', on: s.on }];
+    return [null, { t: it.leg || 'ON', col: it.leg === 'OFF' ? 'white' : it.go ? 'green' : 'blue', on: it.go ? c.isOn() : s.on }];
   };
   const works = !!u || !!it.park || !!it.abrk || !!it.go;
   c.tip = () => { const t = u && (typeof u.tip === 'function' ? u.tip() : u.tip); return `${it.label2 || t || (it.label || 'Pushbutton').replace('\n', ' ')}${it.g ? ' (guarded)' : ''}`; };
@@ -494,9 +516,10 @@ function control(it, plate, find) {
     const step = (d, n) => Math.max(0, Math.min(n - 1, cur() + d));
     // (a knob without end: a step where it was turned, by the wheel or a click at its edge)
     if (it.k === 'knob' && (o.wheel || Math.abs(o.fx || 0) > 0.6)) s.at = (s.at || 0) + ((o.wheel || o.fx) > 0 ? 1 : -1);
-    if (it.abrk) abrkTo(step(o.wheel ? (o.wheel > 0 ? 1 : -1) : o.fx < 0 ? -1 : 1, nOpt));
+    // (the runway condition's knob: how hard the automatic brake will brake)
+    if (it.abrk) { if (o.wheel || Math.abs(o.fx || 0) > 0.6) abrkTo(Math.max(0, Math.min(BRK.length - 1, abrkAt() + ((o.wheel || o.fx) > 0 ? 1 : -1)))); }
     else if (it.park) { if (step(o.wheel ? (o.wheel > 0 ? 1 : -1) : cur() ? -1 : 1, 2) !== cur()) FG.pilot.state.parking = !FG.pilot.state.parking; }
-    else if (u) {
+    else if (u && u.click) {
       if (it.k === 'tog') u.click({ ...o, fy: o.fy ?? -1 });
       else if (it.up) u.click({ ...o, fx: it.up });
       else u.click(o);
@@ -582,10 +605,11 @@ function paint(plate, cs, b, g, k, W, H, face) {
       case 'line': case 'flow':
         b.strokeStyle = c.col; b.lineWidth = c.lw; b.lineJoin = 'round'; b.beginPath(); c.pts.forEach(([a, d], i) => (i ? b.lineTo(a - ox, d - oy) : b.moveTo(a - ox, d - oy))); b.stroke();
         break;
+      case 'box': b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.8; b.strokeRect(x - w / 2, y - h / 2, w, h); break; // (two buttons in one frame)
       case 'frame': b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.7; b.beginPath(); b.roundRect(x, y, w, h, 4); b.stroke(); break;
       case 'text': say(x, y, c.t, c.size, c.col); break;
       case 'vtext': [...c.t].forEach((l, i) => say(x, y + (i - (c.t.length - 1) / 2) * (c.size ? c.size * 1.35 : 5.6), l, c.size || 4.6)); break;
-      case 'plabel': if (c.ground) { b.fillStyle = FACE[plate.surf]; b.fillRect(x - 5, y - 2, 10, 4); } say(x, y, c.t, c.ground ? 3 : 2.8); break;
+      case 'plabel': { const f = c.size || (c.ground ? 3 : 2.8); if (c.ground) { b.fillStyle = FACE[plate.surf]; const l = Math.max(10, c.t.length * f * 0.72 + 3); b.fillRect(x - l / 2, y - 2, l, 4); } say(x, y, c.t, f); break; }
       case 'arrow': { const y1 = c.y1 - oy, d = Math.sign(y1 - y); b.strokeStyle = '#eef2f6'; b.fillStyle = '#eef2f6'; b.lineWidth = 1.5; b.beginPath(); b.moveTo(x, y); b.lineTo(x, y1 - d * 3); b.stroke(); b.beginPath(); b.moveTo(x, y1); b.lineTo(x - 2.4, y1 - d * 4.6); b.lineTo(x + 2.4, y1 - d * 4.6); b.fill(); break; }
       case 'strip': {
         b.fillStyle = '#05070a'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = '#23272c'; b.lineWidth = 1.2; b.strokeRect(x - w / 2, y - h / 2, w, h);
@@ -604,7 +628,7 @@ function paint(plate, cs, b, g, k, W, H, face) {
       }
       case 'solid': break;
       case 'bezel': b.fillStyle = '#7d8791'; b.beginPath(); b.roundRect(x - w / 2, y - h / 2, w, h, 3); b.fill(); b.strokeStyle = '#4b545d'; b.lineWidth = 0.8; b.stroke(); break;
-      case 'arc': b.strokeStyle = '#e9edf1'; b.lineWidth = 0.7; b.beginPath(); b.arc(x, y, c.r, c.a0, c.a1); b.stroke(); break;
+      case 'arc': b.strokeStyle = c.col || '#e9edf1'; b.lineWidth = c.lw || 0.7; b.beginPath(); b.arc(x, y, c.r, c.a0, c.a1); b.stroke(); break;
       case 'haz': { // (the yellow and black frame round the gravity extension's handle)
         b.save(); b.beginPath(); b.rect(x - w / 2, y - h / 2, w, h); b.clip(); b.fillStyle = '#d9a514'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = '#17191c'; b.lineWidth = 4.6;
         for (let q = -h; q < w + h; q += 11) { b.beginPath(); b.moveTo(x - w / 2 + q, y + h / 2); b.lineTo(x - w / 2 + q + h, y - h / 2); b.stroke(); } b.restore();
@@ -617,12 +641,13 @@ function paint(plate, cs, b, g, k, W, H, face) {
         break;
       }
       case 'roll': b.fillStyle = '#0b0c0e'; b.beginPath(); b.roundRect(x - w / 2 - 2, y - h / 2 - 1, w + 4, h + 2, 2.5); b.fill(); if (c.ring || c.wide) { b.strokeStyle = '#cfd6dd'; b.lineWidth = 0.7; b.beginPath(); b.roundRect(x - w / 2 - 4, y - h / 2 - 3, w + 8, h + 6, 4); b.stroke(); } break;
-      case 'bar': b.fillStyle = c.col; b.beginPath(); b.roundRect(x - 17, y - 3.6, 34, 7.2, 1); b.fill(); say(x, y + 0.2, c.t, 4.4, '#101316', 800, b); b.strokeStyle = c.col; b.lineWidth = 1.4; b.beginPath(); b.moveTo(x, y + 3); b.lineTo(x, y + 9); b.stroke(); break;
+      case 'bar': b.fillStyle = c.col; b.beginPath(); b.roundRect(x - 18, y - 4.6, 36, 9.2, 1); b.fill(); say(x, y + 0.3, c.t, 5, '#101316', 800, b); b.strokeStyle = c.col; b.lineWidth = 1.4; b.beginPath(); b.moveTo(x, y + 4); b.lineTo(x, y + 12); b.stroke(); break;
       case 'slot': b.fillStyle = '#0c0d0f'; b.beginPath(); b.roundRect(x - w / 2, y - h / 2, w, h, w / 2); b.fill(); break;
       case 'disc': b.fillStyle = '#2b3036'; b.beginPath(); b.arc(x, y, c.r, 0, 7); b.fill(); b.fillStyle = '#15171a'; for (let i = -4; i <= 4; i++) { const l = Math.sqrt(Math.max(0, (c.r - 3) ** 2 - (i * 3.6) ** 2)); b.fillRect(x - l, y + i * 3.6 - 0.8, 2 * l, 1.6); } break;
-      case 'placard': b.strokeStyle = '#cfd6dd'; b.lineWidth = 0.5; b.strokeRect(x - w / 2, y - h / 2, w, h); say(x, y - 22, 'SPEED LIMITS', 4); [['VFE 1', '255'], ['VFE 2', '212'], ['VFE 3', '195'], ['FULL', '186'], ['VLE', '250']].forEach(([a, v], i) => { say(x - 13, y - 12 + i * 8, a, 3.6); say(x + 15, y - 12 + i * 8, v, 3.6); }); break;
+      case 'placard': b.fillStyle = '#59636d'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = 'rgba(20,24,28,.55)'; b.lineWidth = 0.5; b.strokeRect(x - w / 2, y - h / 2, w, h); say(x, y - 24, 'LIMIT SPD', 4.2); say(x, y - 19, '(IAS KT)', 3.4);
+        [['VLO - VLE', '250'], ['VFE  1', '255'], ['1+F', '220'], ['2', '212'], ['3', '195'], ['FULL', '186']].forEach(([a, v], i) => { say(x - 10, y - 11.5 + i * 7, a, 3.3, '#cfd7de'); say(x + 17, y - 11.5 + i * 7, v, 3.3, '#cfd7de'); }); break;
       case 'light': b.fillStyle = '#d8d3c4'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = '#2b3036'; b.lineWidth = 1.5; b.strokeRect(x - w / 2, y - h / 2, w, h); g.fillStyle = '#5a564a'; g.fillRect(x - w / 2, y - h / 2, w, h); break;
-      case 'jack': b.fillStyle = '#9aa1a8'; b.fillRect(x - w / 2, y - h / 2, w, h); b.fillStyle = '#1a1c1f'; b.beginPath(); b.arc(x, y, 9, 0, 7); b.fill(); b.strokeStyle = '#6d747c'; b.lineWidth = 1.4; b.stroke(); say(x, y + h / 2 + 5, 'HEADSET', 3); break;
+      case 'jack': b.fillStyle = '#9aa1a8'; b.fillRect(x - w / 2, y - h / 2, w, h); b.fillStyle = '#1a1c1f'; b.beginPath(); b.arc(x, y, 9, 0, 7); b.fill(); b.strokeStyle = '#6d747c'; b.lineWidth = 1.4; b.stroke(); if (h < 35) say(x, y + h / 2 + 5, 'HEADSET', 3); break;
       case 'lamp': b.fillStyle = '#0d0e10'; b.fillRect(x - w / 2, y - h / 2, w, h); legend(x, y, w, h, c.legends()); break;
       case 'win': {
         b.fillStyle = '#05070a'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = '#23272c'; b.lineWidth = 1.6; b.strokeRect(x - w / 2, y - h / 2, w, h);
@@ -639,7 +664,7 @@ function paint(plate, cs, b, g, k, W, H, face) {
       case 'pb': case 'rp': case 'key': {
         const small = c.k === 'key', round = c.k === 'rp' || !!c.round;
         if (c.haz) break;
-        if (!small && !round) { b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.strokeRect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6); }
+        if (!small && !round && !c.nf) { b.strokeStyle = '#dfe5ea'; b.lineWidth = plate.surf === 'ovh' ? 0.8 : 0.6; b.strokeRect(x - w / 2 - 2.8, y - h / 2 - 2.8, w + 5.6, h + 5.6); }
         if (c.ring) { b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.beginPath(); b.roundRect(x - w / 2 - 1.8, y - h / 2 - 1.8, w + 3.6, h + 3.6, 2); b.stroke(); }
         b.fillStyle = c.col ? hex(c.col) : '#101215'; if (round) { b.beginPath(); b.arc(x, y, w / 2 + 0.4, 0, 7); b.fill(); } else b.fillRect(x - w / 2 - 0.3, y - h / 2 - 0.3, w + 0.6, h + 0.6);
         if (small) {
@@ -657,14 +682,15 @@ function paint(plate, cs, b, g, k, W, H, face) {
           if (c.holes) { b.fillStyle = '#6d757d'; for (const d of [-1, 1]) { b.beginPath(); b.arc(x + d * w * 0.17, y, w * 0.06, 0, 7); b.fill(); } b.strokeStyle = '#c9d1d8'; b.lineWidth = 0.7; b.beginPath(); b.arc(x, y, w / 2 + 2.6, 0, 7); b.stroke(); }
           if (c.isOn()) for (const q of [b, g]) { q.fillStyle = '#6fc8ff'; q.beginPath(); q.arc(x, y, w * 0.12, 0, 7); q.fill(); }
         }
-        if (!small && !c.bare) say(x, y - h / 2 - (round ? 4.2 : c.g != null ? 6.6 : 5.6), c.label, Math.min(3.1, 34 / Math.max(6, c.label.length) + 0.4));
+        if (!small && !c.bare) { const L = c.label.split('\n'), f = Math.min(plate.surf === 'ovh' ? 3.3 : 3.1, 34 / Math.max(6, ...L.map((l) => l.length)) + 0.4); L.forEach((l, i) => say(x, y - h / 2 - (c.cb ? 6.2 : round ? 4.2 : c.g != null ? 6.6 : 5.6) - (L.length - 1 - i) * f * 1.12, l, f)); }
         break;
       }
       case 'fire': {
+        // (a dark key deep in its red guard; it lights up red)
         const on = c.lit() || test;
-        b.strokeStyle = '#b3271c'; b.lineWidth = 2.4; b.strokeRect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6);
-        b.fillStyle = on ? '#d0261a' : '#4a1410'; b.fillRect(x - w / 2, y - h / 2, w, h); if (on) { g.fillStyle = '#ff3b30'; g.fillRect(x - w / 2, y - h / 2, w, h); }
-        say(x, y - 7, c.name, 7.5, on ? '#fff3e8' : '#dba9a1', 800); say(x, y + 3, 'FIRE', 7.5, on ? '#fff3e8' : '#dba9a1', 800); say(x, y + 12, 'PUSH', 3.6);
+        b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.9; b.strokeRect(x - w / 2 - 2.4, y - h / 2 - 2.4, w + 4.8, h + 4.8);
+        b.fillStyle = on ? '#d0261a' : '#1a1517'; b.fillRect(x - w / 2, y - h / 2, w, h); if (on) { g.fillStyle = '#ff3b30'; g.fillRect(x - w / 2, y - h / 2, w, h); }
+        say(x, y + 3, 'FIRE', 7.5, on ? '#fff3e8' : '#6b4540', 800); say(x, y + 11.5, 'PUSH', 4, on ? '#fff3e8' : '#8d6a64'); say(x, y - h / 2 - 7.5, c.name, 7, '#eef2f6', 700);
         break;
       }
       case 'sel': case 'dim': case 'tog': {
@@ -673,7 +699,7 @@ function paint(plate, cs, b, g, k, W, H, face) {
         if (c.fine) { ['1', '2', 'LS', '1', '2', 'MKR'].forEach((l, i) => { const a = -c.angs[i]; say(x + Math.sin(a) * (r + 2.6 + (l.length - 1) * 0.9), y - Math.cos(a) * (r + 2.4), l, 2.3); }); say(x - 10.5, y - 8, 'ADF', 2.4); say(x + 10.5, y - 8, 'VOR', 2.4); break; }
         if (c.ends) for (const [d, t] of [[-1, c.ends[0]], [1, c.ends[1]]]) say(x + d * (r + 1.6), y + r * 0.94 + 1.4, t, 2.3); // (the two ends of its turn)
         if (c.bare) break;
-        if (c.k === 'sel' && c.angs) { c.opts.forEach((l, i) => { const a = -c.angs[i], sn = Math.sin(a), cs2 = Math.cos(a), f = r > 11 ? 3.2 : 2.5; b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.beginPath(); b.moveTo(x + sn * (r + 0.8), y - cs2 * (r + 0.8)); b.lineTo(x + sn * (r + 2.2), y - cs2 * (r + 2.2)); b.stroke(); say(x + sn * (r + 3.6 + 0.27 * f * l.length), y - cs2 * (r + 4.4), l, f); }); break; }
+        if (c.k === 'sel' && c.angs) { c.opts.forEach((l, i) => { const a = -c.angs[i], sn = Math.sin(a), cs2 = Math.cos(a), f = c.fs || (r > 11 ? 3.2 : 2.5); b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.beginPath(); b.moveTo(x + sn * (r + 0.8), y - cs2 * (r + 0.8)); b.lineTo(x + sn * (r + 2.2), y - cs2 * (r + 2.2)); b.stroke(); const L = l.split('\n'), n = Math.max(...L.map((t) => t.length)); L.forEach((t, k) => say(x + sn * (r + 3.6 + 0.27 * f * n), y - cs2 * (r + 4.4) + (k - (L.length - 1) / 2) * f * 1.1, t, f)); }); break; }
         if (c.k === 'sel') c.opts.forEach((l, i) => { const a = selAng(i, c.opts.length); say(x + Math.sin(a) * (r + 4.4 + 0.75 * l.length), y - Math.cos(a) * (r + 3.4), l, 2.7); b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.beginPath(); b.moveTo(x + Math.sin(a) * (r + 0.6), y - Math.cos(a) * (r + 0.6)); b.lineTo(x + Math.sin(a) * (r + 1.8), y - Math.cos(a) * (r + 1.8)); b.stroke(); });
         else if (c.k === 'dim' && !c.black) { b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.beginPath(); b.arc(x, y, r + 1.8, Math.PI * 0.8, Math.PI * 2.2); b.stroke(); }
         else if (c.k === 'tog') c.opts.forEach((l, i) => say(x + (c.big ? 0 : 0), y - h / 2 - 1.2 + (i / Math.max(1, c.opts.length - 1)) * (h + 2.4), i === 0 || i === c.opts.length - 1 ? l : '', 2.6));
@@ -737,7 +763,7 @@ function shape(plate, cs, W, H, k) {
   const body = (out, dn, deep, rim, color) => {
     const P2 = out.map(([x, y]) => [px(x), py(y)]), n = P2.length, z = -0.0012;
     const off = P2.map((q, i) => { const a = P2[Math.max(0, i - 1)], b = P2[Math.min(n - 1, i + 1)], t = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...t); return [q[0] - t[1] / l * rim * -1, q[1] + t[0] / l * rim * -1]; });
-    poly([...P2].reverse().map(([x, y]) => [x, y, z]), C(0x1b1e22));
+    for (const q of [P2, [...P2].reverse()]) poly(q.map(([x, y]) => [x, y, z]), C(0x15171a));
     const hi = 0.008;
     for (let i = 0; i < n - 1; i++) {
       const a = P2[i], b = P2[i + 1], c = off[i + 1], d = off[i];
@@ -822,14 +848,20 @@ function shape(plate, cs, W, H, k) {
       return;
     }
     if (c.k === 'pb' || c.k === 'fire') {
-      block(x, y, w + 0.004, h + 0.004, T_, T_ + 0.0012, 0.0004, C(0x24272b));
-      part(c, 'cap', null, () => block(x, y, w, h, T_ - 0.002, T_ + (c.k === 'fire' ? 0.008 : 0.0046), 0.0007, c.k === 'fire' ? C(0x5d1a14) : dark, true));
+      if (!c.nf) block(x, y, w + 0.004, h + 0.004, T_, T_ + 0.0012, 0.0004, C(0x24272b));
+      part(c, 'cap', null, () => block(x, y, c.k === 'fire' ? w * 0.80 : w, c.k === 'fire' ? h * 0.92 : h, T_ - 0.002, T_ + (c.k === 'fire' ? 0.006 : 0.0046), 0.0007, dark, true));
+      if (c.k === 'fire') { // (its guard: red arms at the sides, broad at the hinge, a dark bridge between them, a tab in front)
+        const G = C(0xb3301f), z = T_ + 0.0125;
+        for (const q of [-1, 1]) { block(x + q * (w / 2 - 0.0028), y, 0.0056, h, T_, z, 0.0008, G); block(x + q * (w / 2 - 0.0085), y + h / 2 - 0.0055, 0.0170, 0.0110, T_ + 0.004, z + 0.0012, 0.0010, C(0xc9412c)); }
+        block(x, y + h / 2 - 0.0045, w * 0.52, 0.0090, T_ + 0.004, z, 0.0008, C(0x2a1d1c)); block(x, y - h / 2 - 0.0035, 0.0085, 0.0070, T_, T_ + 0.0075, 0.0008, G);
+      }
       if (c.g != null) {
         const G = C(c.g), hx = y + h / 2 + 0.0035, gw = w + 0.0055, z = T_ + 0.0095;
         part(c, 'guard', [hx, T_ + 0.004], () => {
           block(x, y + 0.0008, gw, h + 0.0055, z - 0.0018, z, 0.0008, G);
           for (const s of [-1, 1]) block(x + s * (gw / 2 - 0.0007), y + 0.0008, 0.0014, h + 0.0055, T_ + 0.0014, z - 0.0016, 0, G);
-          block(x, y - h / 2 - 0.0012, gw, 0.0016, T_ + 0.0014, z - 0.0016, 0, G); block(x, y - h / 2 - 0.004, gw * 0.5, 0.0045, T_ + 0.004, T_ + 0.0062, 0.0006, G);
+          block(x, y - h / 2 - 0.0012, gw, 0.0016, T_ + 0.0014, z - 0.0016, 0, G);
+          const tab = (c.long || (plate.surf === 'ovh' ? 7 : 4.5)) / 1000; block(x, y - h / 2 - 0.0014 - tab / 2, gw * 0.56, tab, T_ + 0.004, T_ + 0.0075, 0.0008, G); // (the tab it is lifted by)
         });
         block(x, hx + 0.0004, gw, 0.0022, T_, T_ + 0.0052, 0.0003, G.clone().multiplyScalar(0.7));
       }
@@ -838,17 +870,23 @@ function shape(plate, cs, W, H, k) {
       part(c, 'turn', [x, y], () => {
         drum(x, y, 0.0095, 0.0075, T_ + 0.002, T_ + 0.026, 16, dark);
         across([[y - 0.0045, T_ + 0.004], [y + 0.0045, T_ + 0.004], [y + 0.0045, T_ + 0.012], [y - 0.0045, T_ + 0.012]], x + 0.004, x + 0.0225, C(0x24272b));
-        lump(x, y, T_ + 0.031, 0.0088, 0.0385, 0.0082, 0.42, C(0x1b1d20), 28, 12);
-        const z = T_ + 0.0394; decal([[x - 0.0042, y + 0.027, z], [x - 0.0042, y - 0.027, z], [x + 0.0042, y - 0.027, z], [x + 0.0042, y + 0.027, z]], 3, plate.h + 1.8, 54, 8.4);
+        lump(x, y, T_ + 0.031, 0.0080, 0.0310, 0.0080, 0.42, C(0x1b1d20), 28, 12);
+        const z = T_ + 0.0392; decal([[x - 0.0034, y + 0.022, z], [x - 0.0034, y - 0.022, z], [x + 0.0034, y - 0.022, z], [x + 0.0034, y + 0.022, z]], 3, plate.h + 1.8, 54, 8.4);
       });
     } else if (c.k === 'win' && c.can) block(x, y, w, h, T_, T_ + 0.0002, 0, dark, true); // (a window to click on)
     else if (c.k === 'key' && c.lift) part(c, 'cap', null, () => block(x, y, w, h, T_ + c.lift - 0.002, T_ + c.lift + 0.0022, 0.0005, dark, true));
     else if (c.k === 'key' && c.round) part(c, 'cap', null, () => drum(x, y, r, r - 0.0005, T_ - 0.002, T_ + 0.0028, 18, dark, true));
     else if (c.k === 'key') part(c, 'cap', null, () => block(x, y, w, h, T_ - 0.002, T_ + 0.0026, 0.0006, c.col ? C(c.col) : dark, true));
+    else if (c.k === 'rp' && c.cb) { // (a circuit breaker's switch: a white ring open towards the front, in it a black bat)
+      const n = 22, R0 = r + 0.0016, R1 = r + 0.0034;
+      for (let i = 0; i < n; i++) { const a0 = -0.95 + (i / n) * 5.05, a1 = -0.95 + ((i + 1) / n) * 5.05, q = (a, R) => [x + Math.cos(a) * R, y + Math.sin(a) * R, T_ + 0.0004]; quad([q(a0, R0), q(a0, R1), q(a1, R1), q(a1, R0)], null, C(0xe4e8ec)); }
+      turned(x, y, T_, [[r + 0.0009, 0], [r + 0.0006, 0.0014]], 22, C(0x2b2f34));
+      part(c, 'cap', null, () => { turned(x, y, T_, [[r * 0.86, -0.002], [r * 0.86, 0.0032], [r * 0.7, 0.0044]], 20, dark); block(x, y - r * 0.75, 0.0052, r * 1.7, T_ + 0.0015, T_ + 0.0095, 0.0010, C(0x212429)); });
+    }
     else if (c.k === 'rp') { turned(x, y, T_, [[r + 0.0018, 0], [r + 0.0015, 0.0016], [r + 0.0003, 0.0018]], 24, C(0x8d949c), { top: false }); part(c, 'cap', null, () => turned(x, y, T_, [[r, -0.002], [r, 0.0040], [r - 0.0007, 0.0048]], 24, c.col ? C(c.col) : dark, { pic: true })); }
     else if (c.k === 'sel' || c.k === 'dim') {
       // a knob: a skirt, over it a fluted body with a white line (dim) or a grip pointing at its position (sel)
-      const K = c.black ? black : beige, tall = c.black ? 0.011 : c.big ? 0.014 : c.two ? 0.010 : 0.0135, R = c.small && !c.black ? r * 0.82 : r, n = R > 0.0065 ? 28 : 18, mark = c.black ? C(0xe9edf1) : dark;
+      const K = c.black ? black : beige, tall = c.black ? 0.011 : c.tall ? 0.024 : c.big ? 0.014 : c.two ? 0.010 : 0.0135, R = c.small && !c.black ? r * 0.82 : r, n = R > 0.0065 ? 28 : 18, mark = c.black ? C(0xe9edf1) : dark;
       turned(x, y, T_, [[R + 0.0013, 0], [R + 0.0011, 0.0008]], n, C(0x23272b));
       part(c, 'turn', [x, y], () => {
         if (c.k === 'sel') {
@@ -858,7 +896,9 @@ function shape(plate, cs, W, H, k) {
           block(x, y + R * 0.52, R * 0.1, R * 0.72, T_ + tall + 0.001, T_ + tall + 0.0012, 0, mark);
         } else {
           turned(x, y, T_, [[R, 0.0008], [R, 0.0022], [R * 0.88, 0.0034]], n, K);
-          turned(x, y, T_, [[R * 0.86, 0.003], [R * 0.80, tall - 0.0009], [R * 0.71, tall]], c.black ? n : 48, K, { flutes: c.black ? 0 : 12, deep: 0.075 });
+          if (c.tall) { turned(x, y, T_, [[R * 0.60, 0.003], [R * 0.55, 0.020]], 24, K); const g = [[-0.30, -0.95], [0.30, -0.95], [0.40, 0.3], [0.13, 1.02], [-0.13, 1.02], [-0.40, 0.3]].map(([a, d]) => [x + a * R, y + d * R]); slab(g, T_ + 0.0036, T_ + tall, 0.0011, K.clone().multiplyScalar(0.93), K); }
+          else if (c.smooth) { turned(x, y, T_, [[R * 0.80, 0.003], [R * 0.76, tall - 0.0010], [R * 0.68, tall]], 30, K); turned(x, y, T_ + tall, [[R * 0.52, 0.0001], [R * 0.50, 0.0003]], 24, C(0xf2f3ef)); return; }
+          else turned(x, y, T_, [[R * 0.86, 0.003], [R * 0.80, tall - 0.0009], [R * 0.71, tall]], c.black ? n : 48, K, { flutes: c.black ? 0 : 12, deep: 0.075 });
           if (c.two) { turned(x, y, T_ + tall, [[R * 0.56, 0], [R * 0.52, 0.0092], [R * 0.45, 0.010]], 20, K); block(x, y + R * 0.24, 0.0011, R * 0.4, T_ + tall + 0.010, T_ + tall + 0.0102, 0, mark); }
           else block(x, y + R * 0.42, Math.max(0.0009, R * 0.09), R * 0.56, T_ + tall, T_ + tall + 0.0002, 0, mark);
         }
@@ -882,6 +922,10 @@ function shape(plate, cs, W, H, k) {
       }
       // (a nut with six sides on its washer, the bat with a round end)
       turned(x, y, T_, [[0.0060 * q, 0], [0.0058 * q, 0.0006]], 18, C(0x8b939b)); turned(x, y, T_, [[0.0050 * q, 0.0006], [0.0050 * q, 0.0024], [0.0043 * q, 0.0029]], 6, steel); turned(x, y, T_, [[0.0033 * q, 0.0028], [0.0031 * q, 0.0042]], 14, steel);
+      if (c.long) { // (the overhead's: a long flat bat, wider towards its end; the landing lights' two under one bar)
+        part(c, 'tip', [y, T_ + 0.002], () => { for (const d of c.wide ? [-0.0065, 0.0065] : [0]) { turned(x + d, y, T_, [[0.0019, 0.003], [0.0024, 0.012]], 12, steel); block(x + d, y, 0.0058, 0.0044, T_ + 0.009, T_ + 0.0285, 0.0009, C(0xcdc8b4)); } if (c.wide) block(x, y, 0.0225, 0.0062, T_ + 0.0245, T_ + 0.0310, 0.0012, C(0xcdc8b4)); });
+        return;
+      }
       part(c, 'tip', [y, T_ + 0.002], () => turned(x, y, T_, [[0.0014 * q, 0.003], [0.0025 * q, 0.0125 * q], [0.0024 * q, 0.0142 * q], [0.0014 * q, 0.0152 * q]], 14, steel));
     }
   });
@@ -895,52 +939,69 @@ function shape(plate, cs, W, H, k) {
         body([[0, -10], ...corner(400, 380, 60, Math.PI / 2, 0).map(([a, b]) => [460 - a, b]).reverse(), ...corner(400, 380, 60, Math.PI / 2, 0), [460, -10]], [0, -0.0767, -0.9971], 0.52, 0.007, C(0x5a636e));
         // (behind the plates: the end, with the handset's bed in it)
         poly([[460, 362], [0, 362], ...corner(400, 380, 60, Math.PI / 2, 0).map(([a, b]) => [460 - a, b]).reverse(), ...corner(400, 380, 60, Math.PI / 2, 0)].reverse().map(([a, b]) => [px(a), py(b), T_]).reverse(), face);
+        for (const a of [4.5, 455.5]) block(px(a), py(178), 0.0085, 0.360, 0, T_ - 0.0004, 0.0004, face); // (the edges beside the plates)
         block(px(178), py(393), 0.330, 0.050, T_, T_ + 0.0003, 0, C(0x2b3036));
         for (const [a, b, q, r] of [[178, 367, 330, 2], [178, 419, 330, 2], [12.5, 393, 2, 54], [344, 393, 2, 54]]) block(px(a), py(b), mm(q), mm(r), T_, T_ + 0.004, 0.0004, C(0x4a525b));
         break;
       }
-      case 'rest': { // (a padded hump, higher before the ball, its sides steep)
-        const H_ = (v) => 0.033 + 0.008 * Math.sin((v + 1) * 1.45) - (v > 0.45 ? (v - 0.45) * 0.014 : 0);
-        skin(14, 48, (a, b) => { const r = Math.sin(a * Math.PI / 2), A = b * 2 * Math.PI, u = r * pw(Math.cos(A), 0.55), v = r * pw(Math.sin(A), 0.55); return [x + w / 2 * u * (1 - 0.06 * v), y + h / 2 * v, T_ + H_(v) * (1 - r ** 6) ** 0.45]; }, C(0x5c6269));
+      case 'rest': { // (a dome, tall and round behind, falling away to the ball in front; its dark hollow back towards the pilot, a small button low at each side)
+        const w2 = w / 2, y0 = y - h / 2, H_ = 0.074, light = C(0x7d8892), at = (t, f, q) => { const s = (1 - 0.10 * t * t) * q, hh = H_ * (1 - 0.74 * t ** 1.05) * Math.sqrt(Math.max(0, 1 - t ** 7)); return [x + w2 * s * pw(Math.cos(f), 0.80), y0 + 0.004 + t * (h - 0.004), T_ + hh * q * pw(Math.sin(f), 0.72)]; };
+        skin(18, 40, (a, b) => at(a, b * Math.PI, 1), light);
+        const back = (q, dy) => (a, b) => { const p = at(0, (1 - b) * Math.PI, 1 + a * (q - 1)); return [p[0], y0 + 0.004 + dy(a), p[2]]; };
+        skin(6, 40, back(0.88, (a) => -0.005 * Math.sin(a * Math.PI / 2)), light);
+        skin(8, 40, (a, b) => { const p = at(0, (1 - b) * Math.PI, 0.88 * (1 - a)); return [p[0], y0 - 0.001 + 0.006 * Math.sin(Math.min(1, a * 2.5) * Math.PI / 2), p[2]]; }, C(0x4a5159));
+        for (const q of [-1, 1]) lump(x + q * w2 * 0.985, y0 + 0.017, T_ + 0.016, 0.0035, 0.0052, 0.0052, 1, C(0x17191c), 16, 8);
         break;
       }
       case 'ball': // (its bed in the hump's front, the ball standing out of it)
-        drum(x, y, 0.0205, 0.0185, T_ + 0.024, T_ + 0.0405, 28, C(0x24272b));
+        drum(x, y, 0.0205, 0.0185, T_ + 0.014, T_ + 0.0385, 28, C(0x24272b));
         part(c, 'cap', null, () => lump(x, y, T_ + 0.0375, 0.0135, 0.0135, 0.0115, 1, C(0x3a4048), 20, 12));
         break;
       case 'quadrant': {
-        const Y = (v) => py(v), side = C(0x7c8791);
-        for (const q of [-1, 1]) across(arch(Y(206), Y(6), 0, 0.074, 30), x + q * 0.0535 - 0.0065, x + q * 0.0535 + 0.0065, side);
-        across(arch(Y(188), Y(24), 0, 0.048, 24), x - 0.047, x + 0.047, C(0x101214));
-        // (the wedge behind them, falling to the panel)
-        across([[Y(246), 0], [Y(178), 0], [Y(178), 0.044], [Y(186), 0.046], [Y(240), 0.008]], x - 0.040, x + 0.040, C(0x59626c));
-        for (const q of [-1, 1]) across([[Y(244), 0], [Y(200), 0], [Y(200), 0.026], [Y(238), 0.005]], x + q * 0.053 - 0.0135, x + q * 0.053 + 0.0135, C(0x3c434a));
-        for (const q of [-1, 1]) block(x + q * 0.067, Y(100), 0.0135, 0.200, 0, 0.003, 0.0006, C(0x646d78));
-        // (the detents' names on the quadrants' rims)
-        const rim = arch(Y(206), Y(6), 0, 0.074, 200), at = (yy) => rim.reduce((m, p) => (Math.abs(p[0] - yy) < Math.abs(m[0] - yy) ? p : m), rim[0]);
-        [[30, 0], [48, 1], [68, 2], [148, 4], [176, 5]].forEach(([yy, n]) => { const p = at(Y(yy + 2.6)), t = at(Y(yy - 2.6)); for (const q of [-1, 1]) { const X = x + q * 0.0535, e = 0.0006; decal([[X - 0.006, p[0], p[1] + e], [X + 0.006, p[0], p[1] + e], [X + 0.006, t[0], t[1] + e], [X - 0.006, t[0], t[1] + e]], 10 + (n % 3) * 24 - 11.5, 20 + Math.floor(n / 3) * 10 - 4.6, 23, 9.2); } });
+        const Y = (v) => py(v), side = C(0x7c8791), grey = C(0x67717b), four = c.nEng > 2;
+        // (a round cheek each side, the lit scale on the lower rim inside it, black under the levers, a rib between them)
+        for (const q of [-1, 1]) { across(arch(Y(210), Y(4), 0, 0.078, 30), x + q * 0.0555 - 0.0035, x + q * 0.0555 + 0.0035, side); if (!four) across(arch(Y(204), Y(10), 0, 0.064, 30), x + q * 0.0450 - 0.0072, x + q * 0.0450 + 0.0072, grey); }
+        across(arch(Y(188), Y(24), 0, 0.048, 24), x - (four ? 0.052 : 0.038), x + (four ? 0.052 : 0.038), C(0x101214)); if (!four) across(arch(Y(196), Y(18), 0, 0.054, 24), x - 0.0065, x + 0.0065, grey);
+        // (the wedge behind them, falling to the panel, a dark plate let into it, its low dark wings)
+        across([[Y(246), 0], [Y(196), 0], [Y(196), 0.030], [Y(204), 0.031], [Y(243), 0.006]], x - 0.043, x + 0.043, C(0x6b757f));
+        { const a = [Y(240), 0.0080], b = [Y(207), 0.0293], n = 0.0006; quad([[x - 0.036, a[0], a[1] + n], [x + 0.036, a[0], a[1] + n], [x + 0.036, b[0], b[1] + n], [x - 0.036, b[0], b[1] + n]], null, C(0x4c545d)); }
+        for (const q of [-1, 1]) across([[Y(247), 0], [Y(200), 0], [Y(200), 0.026], [Y(208), 0.026], [Y(240), 0.005]], x + q * 0.054 - 0.0110, x + q * 0.054 + 0.0110, C(0x343a41));
+        for (const q of [-1, 1]) block(x + q * 0.067, Y(107), 0.0135, 0.214, 0, 0.003, 0.0006, C(0x646d78));
+        // (the detents' names on the rims)
+        const X0 = four ? 0.0555 : 0.0450, w0 = four ? 0.0034 : 0.0066, rim = four ? arch(Y(210), Y(4), 0, 0.078, 200) : arch(Y(204), Y(10), 0, 0.064, 200), at = (yy) => rim.reduce((m, p) => (Math.abs(p[0] - yy) < Math.abs(m[0] - yy) ? p : m), rim[0]);
+        [[30, 0], [48, 1], [68, 2], [148, 4], [176, 5]].forEach(([yy, n]) => { const p = at(Y(yy + 2.6)), t = at(Y(yy - 2.6)); for (const q of [-1, 1]) { const X = x + q * X0, e = 0.0006; decal([[X - w0, p[0], p[1] + e], [X + w0, p[0], p[1] + e], [X + w0, t[0], t[1] + e], [X - w0, t[0], t[1] + e]], 10 + (n % 3) * 24 - 11.5, 20 + Math.floor(n / 3) * 10 - 4.6, 23, 9.2); } });
         break;
       }
       case 'thrust': {
         const W2 = mm(c.wide) / 2, out = c.x > plate.w / 2 ? 1 : -1;
         lever(0.030, () => {
-          across([[y - 0.015, -0.01], [y + 0.015, -0.01], [y + 0.012, 0.105], [y - 0.012, 0.105]], x - W2 * 0.94, x + W2 * 0.94, black);
-          lump(x, y, 0.114, W2, 0.0165, 0.0145, 0.38, C(0x1d1f22), 28, 12);
-          lump(x, y + 0.019, 0.094, W2 * 0.8, 0.008, 0.010, 0.4, C(0x2a2d31), 20, 8);
-          lump(x + out * (W2 + 0.0005), y, 0.114, 0.0025, 0.0055, 0.0055, 1, C(0xc22a1e), 14, 8);
+          across([[y - 0.018, -0.01], [y + 0.014, -0.01], [y + 0.012, 0.106], [y - 0.013, 0.106]], x - W2, x + W2, black);
+          if (c.wide < 20) { lump(x, y, 0.114, W2, 0.0165, 0.0145, 0.38, C(0x1d1f22), 28, 12); lump(x + out * (W2 + 0.0005), y, 0.114, 0.0025, 0.0055, 0.0055, 1, C(0xc22a1e), 14, 8); return; }
+          // (a lying cylinder for the hand, a ring at its inner end, a cone at its outer one with the red button; the reverser's grip ahead of it)
+          const bar = (cy, cz, prof, col, n = 26) => prof.slice(1).forEach(([q1, r1], k) => { const [q0, r0] = prof[k], pt = (q, R, i) => { const a = (i / n) * 2 * Math.PI; return [x + out * q, cy + Math.cos(a) * R, cz + Math.sin(a) * R]; }; skin(1, n, (a, b) => pt(q0 + (q1 - q0) * a, Math.max(1e-5, r0 + (r1 - r0) * a), b * n * -out), col); });
+          const L = 0.020; // (from the lever's middle in to the deck's)
+          bar(y, 0.114, [[-L, 0], [-L, 0.0110], [-L + 0.001, 0.0122], [0.0185, 0.0125], [0.0195, 0.0119]], C(0x1f2225)); bar(y, 0.114, [[-0.0045, 0.0127], [-0.0030, 0.0129], [-0.0015, 0.0127]], C(0x6c747c));
+          bar(y, 0.114, [[0.0195, 0.0119], [0.0290, 0.0068], [0.0300, 0.0052], [0.0300, 0]], C(0x1b1d20)); bar(y, 0.114, [[0.0300, 0.0044], [0.0328, 0.0042], [0.0336, 0.0030], [0.0336, 0]], C(0xc22a1e), 18);
+          bar(y + 0.021, 0.106, [[-L + 0.002, 0], [-L + 0.002, 0.0070], [0.0160, 0.0070], [0.0175, 0.0055], [0.0175, 0]], C(0x2a2d31), 18); for (const q of [-0.010, 0.010]) block(x + q, y + 0.012, 0.005, 0.020, 0.098, 0.108, 0.0005, black);
         });
         break;
       }
-      case 'sb': lever(0.060, () => { block(x, y, 0.0085, 0.012, -0.02, 0.050, 0.0008, black); lump(x, y, 0.066, 0.0135, 0.0095, 0.021, 0.5, black, 22, 12); lump(x, y - 0.001, 0.080, 0.0145, 0.0120, 0.007, 0.5, C(0x1d2024), 22, 8); }); break;
+      case 'sb': lever(0.060, () => { block(x, y, 0.0085, 0.012, -0.02, 0.050, 0.0008, black); skin(6, 28, (a, b) => { const A = b * 2 * Math.PI, q = a * a * (3 - 2 * a), rx = 0.0075 + 0.0080 * q, ry = 0.0070 + 0.0055 * q; return [x + rx * pw(Math.cos(A), 0.6), y + ry * pw(Math.sin(A), 0.6), 0.092 - 0.050 * (1 - a)]; }, black); lump(x, y, 0.092, 0.0156, 0.0126, 0.0045, 0.6, C(0x202327), 28, 8); }); break;
       case 'flaps': lever(0.060, () => { block(x, y, 0.011, 0.012, -0.02, 0.066, 0.0008, black); lump(x, y - 0.002, 0.074, 0.0250, 0.0120, 0.0085, 0.55, black, 26, 10); lump(x, y + 0.010, 0.050, 0.0225, 0.0075, 0.0065, 0.5, C(0x1d2024), 24, 8); }); break;
       case 'duframe': { // (a display unit's own: the frame, the black edge of its glass, the pairs of latches along it, its screws)
         const w2 = plate.w / 2000, h2 = plate.h / 2000, dy = mm(c.top - c.bot) / -2, z = 0.0100, F = face, D = face.clone().multiplyScalar(0.8), I = [0.163 + 0.0042, 0.1015 + 0.0042];
         loft(x, y, [[w2, h2, 0], [w2, h2, z - 0.0012], [w2 - 0.0012, h2 - 0.0012, z], [I[0], I[1], z, dy], [I[0] - 0.0014, I[1] - 0.0014, 0.0072, dy], [0.1628, 0.1013, 0.0070, dy]], [D, face.clone().multiplyScalar(1.3), F, C(0x1a1d21), C(0x08090b)]);
         const ly = c.top > c.bot ? h2 - 0.0085 : -h2 + 0.0085;
         // (the groove round the frame, the latches: two pins in a bed)
-        for (const X of [-0.089, -0.061, -0.015, 0.012, 0.084, 0.130]) { turned(x + X - 0.0042, y + ly, z, [[0.0026, 0], [0.0024, 0.0003]], 12, C(0x0f1114)); turned(x + X + 0.0042, y + ly, z, [[0.0026, 0], [0.0024, 0.0003]], 12, C(0x0f1114)); for (const q of [-1, 1]) turned(x + X + q * 0.0042, y + ly, z, [[0.0013, 0.0003], [0.0012, 0.0012], [0.0007, 0.0015]], 10, C(0x9aa3ab)); }
+        block(x + 0.084, y + ly, 0.013, 0.0052, z, z + 0.0008, 0.0004, C(0x0f1114));
+        { const L = x + 0.128, q = c.top > c.bot ? 1 : -1; slab([[L - 0.026, y + ly - 0.0048], [L + 0.030, y + ly - 0.0048], [L + 0.030, y + ly + 0.0048], [L - 0.020, y + ly + 0.0048]], z, z + 0.0014, 0.0005, D, F); block(L, y + ly, 0.022, 0.0050, z + 0.0014, z + 0.0032, 0.0008, C(0x7f94ab)); block(L, y + ly + q * 0.0004, 0.0060, 0.0056, z + 0.0014, z + 0.0040, 0.0006, C(0x5a6c80)); } // (what lets it out of the panel)
         for (const [a, b2] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) screw(x + a * (w2 - 0.0056), y + b2 * (h2 - 0.0058), 0.0024, z);
         for (const a of [-1, 1]) screw(x + a * (w2 - 0.0052), y - 0.05, 0.0018, z);
+        break;
+      }
+      case 'pill': { // (a small black key with two white arrows, on a screen's frame)
+        const z = 0.0100, q = c.up;
+        part(c, 'cap', null, () => { block(x, y, w, h, z - 0.001, z + 0.0016, 0.0007, C(0x101215)); for (const d of [-1, 1]) { const X = x + d * w * 0.2, e = 0.00165; poly(q > 0 ? [[X - e, y - e * 0.8, z + 0.00165], [X + e, y - e * 0.8, z + 0.00165], [X, y + e, z + 0.00165]] : [[X - e, y + e * 0.8, z + 0.00165], [X, y - e, z + 0.00165], [X + e, y + e * 0.8, z + 0.00165]], C(0xe9edf1)); } });
         break;
       }
       case 'sfd': { // (the standby instrument's housing round its screen)
@@ -955,13 +1016,22 @@ function shape(plate, cs, W, H, k) {
         break;
       case 'gear': // (its lever through the slot: a flat arm, the handle a wheel)
         lever(0.050, () => {
-          block(x, y, 0.0070, 0.0115, -0.01, 0.0315, 0.0008, C(0xaab2ba));
-          for (const q of [-1, 1]) across([[y - 0.0052, 0.024], [y + 0.0052, 0.024], [y + 0.0052, 0.034], [y - 0.0052, 0.034]], x + q * 0.0045 - 0.0012, x + q * 0.0045 + 0.0012, C(0x8d959d));
-          skin(28, 8, (u, v) => { const a = u * 2 * Math.PI, e = v * 2 - 1, R = 0.0125 * (1 - 0.16 * e ** 6); return [x + e * 0.0092, y + Math.cos(a) * R, 0.0385 + Math.sin(a) * R]; }, C(0xd8dcdf), (u, v) => { const a = u * 2 * Math.PI, e = v * 2 - 1; return [e ** 7 * 1.4, Math.cos(a), Math.sin(a)]; });
-          for (const q of [-1, 1]) { const f = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 2 * Math.PI * q; return [x + q * 0.0092, y + Math.cos(a) * 0.0105, 0.0385 + Math.sin(a) * 0.0105]; }); poly(f, C(0xbfc5ca)); const h2 = f.map(([X, Y, Z]) => [X + q * 0.0001, y + (Y - y) * 0.42, 0.0385 + (Z - 0.0385) * 0.42]); poly(h2, C(0x33383d)); }
+          block(x, y, 0.0070, 0.0115, -0.01, 0.0315, 0.0008, C(0x24272b));
+          for (const q of [-1, 1]) across([[y - 0.0052, 0.024], [y + 0.0052, 0.024], [y + 0.0052, 0.034], [y - 0.0052, 0.034]], x + q * 0.0045 - 0.0012, x + q * 0.0045 + 0.0012, C(0x1d2024));
+          skin(28, 8, (u, v) => { const a = u * 2 * Math.PI, e = v * 2 - 1, R = 0.0125 * (1 - 0.16 * e ** 6); return [x + e * 0.0092, y + Math.cos(a) * R, 0.0385 + Math.sin(a) * R]; }, C(0x202327), (u, v) => { const a = u * 2 * Math.PI, e = v * 2 - 1; return [e ** 7 * 1.4, Math.cos(a), Math.sin(a)]; });
+          for (const q of [-1, 1]) { const f = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 2 * Math.PI * q; return [x + q * 0.0092, y + Math.cos(a) * 0.0105, 0.0385 + Math.sin(a) * 0.0105]; }); poly(f, C(0x2c3035)); const h2 = f.map(([X, Y, Z]) => [X + q * 0.0001, y + (Y - y) * 0.42, 0.0385 + (Z - 0.0385) * 0.42]); poly(h2, C(0x0e0f11)); }
         });
         break;
-      case 'arcs': for (const q of [-1, 1]) across(arch(y - 0.041, y + 0.041, T_, 0.014, 18), x + q * 0.0255 - 0.0022, x + q * 0.0255 + 0.0022, C(0x9fabb5)); break;
+      case 'arcs': { // (a raised bow each side of the flap lever's slot, the positions printed on them)
+        const top = arch(y - 0.041, y + 0.041, T_, 0.015, 120), at = (yy) => top.reduce((m, p) => (Math.abs(p[0] - yy) < Math.abs(m[0] - yy) ? p : m), top[0]);
+        for (const q of [-1, 1]) {
+          across(arch(y - 0.041, y + 0.041, T_, 0.015, 22), x + q * 0.0175 - 0.0090, x + q * 0.0175 + 0.0090, face);
+          for (let i = 0; i < 5; i++) { const Y0 = 14 + i * 16, p = at(py(Y0 - 2.6)), t = at(py(Y0 + 2.6)), X = x + q * 0.0165, e = 0.0005; decal([[X - 0.006, t[0], t[1] + e], [X + 0.006, t[0], t[1] + e], [X + 0.006, p[0], p[1] + e], [X - 0.006, p[0], p[1] + e]], c.x + q * 14 - 6, Y0 - 2.6, 12, 5.2); }
+        }
+        across(arch(y - 0.0405, y + 0.0405, T_, 0.0115, 22), x - 0.0085, x + 0.0085, C(0x0d0e10));
+        break;
+      }
+      case 'stub': turned(x, y, T_, [[0.0082, 0], [0.0080, 0.0016], [0.0068, 0.0024]], 20, C(0x4d5661)); break; // (a place with no breaker in it)
       case 'hoop': for (const q of [-1, 1]) block(x, y + q * 0.0095, 0.0055, 0.004, T_, T_ + 0.014, 0.0004, C(0x9aa4ad)); block(x, y, 0.0055, 0.023, T_ + 0.0125, T_ + 0.0165, 0.0008, C(0x9aa4ad)); break;
       case 'handset':
         block(x, y, w * 0.94, h + 0.004, T_, T_ + 0.007, 0.002, C(0x23262a));
