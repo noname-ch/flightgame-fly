@@ -285,12 +285,12 @@ export function areaC(x, y, w, h, tip, click) { return { x, y, w, h, tip, click,
 const sideName = (i) => (i ? 'F/O' : 'CAPT');
 export const MODULES = {
   // MASTER WARN / MASTER CAUT, before each pilot
-  warn: () => ({
-    w: 148, h: 100,
-    paint: (T) => T.plate(0, 0, 148, 100, '#202326'),
+  warn: ({ dir = 'h' } = {}) => ({
+    ...(dir === 'v' ? { w: 56, h: 108 } : { w: 148, h: 100 }),
+    paint: (T) => T.plate(0, 0, dir === 'v' ? 56 : 148, dir === 'v' ? 108 : 100, '#202326'),
     controls: [
-      pbC(40, 50, 58, { top: () => lit('MASTER', 'red', S() && S().mw && Math.floor(performance.now() / 400) % 2), bot: () => lit('WARN', 'red', S() && S().mw && Math.floor(performance.now() / 400) % 2), click: () => set('masterWarn'), tip: 'MASTER WARN: push to silence the chime' }),
-      pbC(108, 50, 58, { top: () => lit('MASTER', 'amber', S() && S().mc), bot: () => lit('CAUT', 'amber', S() && S().mc), click: () => set('masterCaut'), tip: 'MASTER CAUT: push to clear' }),
+      pbC(...(dir === 'v' ? [28, 44, 38] : [40, 50, 58]), { top: () => lit('MASTER', 'red', S() && S().mw && Math.floor(performance.now() / 400) % 2), bot: () => lit('WARN', 'red', S() && S().mw && Math.floor(performance.now() / 400) % 2), click: () => set('masterWarn'), tip: 'MASTER WARN: push to silence the chime' }),
+      pbC(...(dir === 'v' ? [28, 87, 38] : [108, 50, 58]), { top: () => lit('MASTER', 'amber', S() && S().mc), bot: () => lit('CAUT', 'amber', S() && S().mc), click: () => set('masterCaut'), tip: 'MASTER CAUT: push to clear' }),
     ],
   }),
   // an EFIS control panel, the captain's (i 0) or the first officer's (i 1), each setting its own ND: FD, LS, the ND's
@@ -592,14 +592,14 @@ export const MODULES = {
     };
   },
   // a pilot's screen brightness knobs (PFD, ND) and TERR ON ND
-  bright: ({ i = 0 }) => {
+  bright: ({ i = 0, dir = 'h' }) => {
     const B = () => (S() && S().misc ? S().misc.bright : {});
     return {
-      w: 200, h: 50, paint: () => {},
+      ...(dir === 'v' ? { w: 84, h: 190 } : { w: 200, h: 50 }), paint: () => {},
       controls: [
-        dimC(22, 22, 9, 'PFD', () => (B()[`pfd${i + 1}`] ?? 1), (v) => set('bright', v, `pfd${i + 1}`)),
-        dimC(178, 22, 9, 'ND', () => (B()[`nd${i + 1}`] ?? 1), (v) => set('bright', v, `nd${i + 1}`)),
-        pbC(100, 22, 30, { top: () => lit('TERR', 'white', false), bot: () => lit('ON ND', 'green', S() && S().misc && S().misc.terrNd[i]), click: () => set('terrNd', undefined, i), tip: `${sideName(i)} TERR ON ND: the terrain on the ND` }),
+        dimC(...(dir === 'v' ? [42, 34, 11] : [22, 22, 9]), 'PFD', () => (B()[`pfd${i + 1}`] ?? 1), (v) => set('bright', v, `pfd${i + 1}`)),
+        dimC(...(dir === 'v' ? [42, 96, 11] : [178, 22, 9]), 'ND', () => (B()[`nd${i + 1}`] ?? 1), (v) => set('bright', v, `nd${i + 1}`)),
+        pbC(...(dir === 'v' ? [42, 158, 30] : [100, 22, 30]), { top: () => lit('TERR', 'white', false), bot: () => lit('ON ND', 'green', S() && S().misc && S().misc.terrNd[i]), click: () => set('terrNd', undefined, i), tip: `${sideName(i)} TERR ON ND: the terrain on the ND` }),
       ],
     };
   },
@@ -720,14 +720,14 @@ export const MODULES = {
     return { w: W, h, paint: (T) => { T.plate(0, 0, W, h, '#33373d'); T.label(W * 0.5, 12, 'ENG', 13); }, controls: C };
   },
   // the switching panel: which IR and ADR feed each pilot's screens
-  switching: () => {
+  switching: ({ dir = 'h' } = {}) => {
     const D = () => (S() && S().adirs) || { attHdg: 'NORM', airData: 'NORM' };
     const opts = [['CAPT 3', 'C3'], ['NORM', 'NORM'], ['F/O 3', 'F3']];
     return {
-      w: 120, h: 80, paint: (T) => T.plate(0, 0, 120, 80),
+      ...(dir === 'v' ? { w: 100, h: 124 } : { w: 120, h: 80 }), paint: (T) => T.plate(0, 0, dir === 'v' ? 100 : 120, dir === 'v' ? 124 : 80),
       controls: [
-        rotC(32, 40, 11, 'ATT HDG', opts, () => D().attHdg, (v) => set('attHdg', v), 'ATT HDG switching: IR 3 for a pilot whose IR failed'),
-        rotC(88, 40, 11, 'AIR DATA', opts, () => D().airData, (v) => set('airData', v), 'AIR DATA switching: ADR 3 for a pilot whose ADR failed'),
+        rotC(...(dir === 'v' ? [50, 38, 11] : [32, 40, 11]), 'ATT HDG', opts, () => D().attHdg, (v) => set('attHdg', v), 'ATT HDG switching: IR 3 for a pilot whose IR failed'),
+        rotC(...(dir === 'v' ? [50, 98, 11] : [88, 40, 11]), 'AIR DATA', opts, () => D().airData, (v) => set('airData', v), 'AIR DATA switching: ADR 3 for a pilot whose ADR failed'),
       ],
     };
   },
@@ -875,9 +875,25 @@ export const LAYOUTS = {
   },
 };
 LAYOUTS.a350.overhead = LAYOUTS.a320.overhead;
-// The A350 with the A320's real 3D modules (src/cockpit3d.js graft: FlightGear's FCU, EFIS panels
-// and MCDUs): on its glareshield only MASTER WARN / CAUT painted, the MCDUs where the keyboards were.
-LAYOUTS.a350g = { ...LAYOUTS.a350, glareshield: LAYOUTS.a350.glareshield.filter((l) => l[0] === 'warn'), pedestal: LAYOUTS.a350.pedestal.filter((l) => l[0] !== 'kccu') };
+// The A350's real flight deck in 3D (src/cockpit3d.js buildA350): FlightGear's FCU, EFIS panels and MCDUs are 3D ones,
+// so here is what is painted round them. Its surfaces are the real deck's pieces: on the glareshield MASTER WARN / CAUT
+// in the raised middle's shoulders (1500 pixels a metre), the strips either side of the middle screen (stripL: clock and
+// switching, stripR: anti-skid and autobrake over the gear lever; 1100 a metre), each pilot's knobs outboard of the
+// information system (sideL, sideR), the pedestal behind the MCDUs (the whole width, 410 pixels to its step).
+LAYOUTS.a350g = {
+  ...LAYOUTS.a350, bg: '#646d78', // (its panels' grey)
+  glareshield: [['warn', 791, 8, { i: 0, dir: 'v' }], ['warn', 1713, 8, { i: 1, dir: 'v' }]],
+  stripL: [['clock', 16, 2], ['switching', 2, 101, { dir: 'v' }]],
+  stripR: [['askid', 1, 4], ['autobrk', 62, 0, { dir: 'v' }]],
+  sideL: [['bright', 0, 8, { i: 0, dir: 'v' }]],
+  sideR: [['bright', 0, 8, { i: 1, dir: 'v' }]],
+  pedestal: [
+    ['rmp', 6, 272, { i: 0 }], ['rmp', 264, 272, { i: 1 }],
+    ['parkBrk', 176, 440], ['xpdr', 14, 526], ['ecp', 14, 582],
+    ['engPanel', 14, 652, { n2: true }], ['engPanel', 14, 652, { n4: true }],
+    ['dispBright', 196, 830, { n2: true }], ['dispBright', 196, 908, { n4: true }],
+  ],
+};
 // The A330s and A340s: the A320's deck (the same modules, the same places), with their own overhead HYD (no PTU)
 // and FUEL (a standby pump per wing and the trim tank on the A330; a feed tank, two pumps and a cross-feed valve per
 // engine on the A340) and what each version added:
@@ -891,7 +907,8 @@ LAYOUTS.a330 = { ...LAYOUTS.a320, overhead: wideOverhead('fuel330') };
 LAYOUTS.a330neo = { ...LAYOUTS.a330, pedestal: [...LAYOUTS.a320.pedestal.filter((l) => l[0] !== 'parkBrk'), ['parkBrk', 340, 938], ['oans', 14, 936]] };
 LAYOUTS.a340 = { ...LAYOUTS.a320, overhead: wideOverhead('fuel340') };
 LAYOUTS.a346 = { ...LAYOUTS.a340, pedestal: [...LAYOUTS.a320.pedestal, ['taxiCam', 14, 940]] }; // (on the pedestal: its page (9) has it too)
-export const SURFACES = { glareshield: [2560, 128, '#16181b'], main: [1024, 256, '#4b5058'], pedestal: [512, 1024, '#4b5058'], overhead: [1024, 1004, '#4b5058'] };
+export const SURFACES = { glareshield: [2560, 128, '#16181b'], main: [1024, 256, '#4b5058'], pedestal: [512, 1024, '#4b5058'], overhead: [1024, 1004, '#4b5058'],
+  stripL: [104, 226, '#4b5058'], stripR: [104, 226, '#4b5058'], sideL: [84, 226, '#4b5058'], sideR: [84, 226, '#4b5058'] }; // (the last four: only the A350's)
 // which deck each type flies with (the 3D flight deck where it has one; the 2D pages take the A320's otherwise)
 export function deckOf(type) {
   const t = String(type || '').toUpperCase();
@@ -906,7 +923,7 @@ export function deckOf(type) {
 
 // A surface of a deck, built from its layout: a live panel (its picture, its controls).
 export function surface(name, kind, nEng, extraPaint) {
-  const [W, H, bg] = SURFACES[name];
+  const [W, H, bg0] = SURFACES[name], bg = (LAYOUTS[kind] && LAYOUTS[kind].bg) || bg0;
   const items = [];
   for (const [mod, x, y, o = {}] of (LAYOUTS[kind] || LAYOUTS.a320)[name] || []) {
     if ((o.n4 && nEng <= 2) || (o.n2 && nEng > 2)) continue;

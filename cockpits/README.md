@@ -23,3 +23,9 @@ consoles and door are kept, scaled and placed in the A350 deck's frame and paint
 textures); its window glass, glareshield plate, buttons, screens, pedestal, side-sticks and roof switches are left out.
 `tools/build_a350_shell.py` makes it from the model's glTF download; `src/cockpit3d.js` draws it for the A350s and the
 A380.
+
+Of that model only the seats, side consoles and small parts are left: `tools/build_a350_windows.py` takes away its walls,
+window frames and roof and puts in the A350's real ones. Their shapes, and the dashboard's (`A350` in
+`src/cockpit3d.js`), were measured from photos on Wikimedia Commons ("A350-900 full flight simulator cockpit VHHH",
+"Airbus A-350 XWB F-WWYB cockpit view", "The nose of an Airbus A350 XWB (-1000 variant)", "Airbus A350 cockpit windows
+(14274972354)") and Airbus's A350 Aircraft Characteristics; no photo is in the game.
