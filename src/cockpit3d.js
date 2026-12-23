@@ -550,7 +550,7 @@ export function buildA350(nEng, cab) {
   const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide, ...extra });
   const M = {
     gap: std(0x1b1e22, { roughness: 1 }), // (what shows between the plates)
-    panel: std(0x646d78), console: std(0x5a636e), shield: std(0x17191c, { roughness: 1 }), under: std(0x0c0d0f, { roughness: 1 }),
+    panel: std(0x5a6e84), console: std(0x52667b), shield: std(0x17191c, { roughness: 1 }), under: std(0x0c0d0f, { roughness: 1 }),
     leather: std(0x23262b, { roughness: 0.55 }), bezel: std(0x2a2e34, { roughness: 0.5 }), dark: std(0x15171a, { roughness: 0.6 }),
     metal: std(COL.metal, { roughness: 0.35, metalness: 0.7 }), knob: std(0x2a2d31, { roughness: 0.45 }), frame: std(COL.frame, { roughness: 0.6 }),
   };
@@ -700,7 +700,9 @@ const fgKind = (kind) => ['a320', 'a330', 'a330neo', 'a340', 'a346'].includes(ki
 // ---------- the A350's cabin round its dashboard (src/a350cabin.js) ----------
 // Its walls, windows, seats, consoles, sticks and pedals with their light (cockpits/A350-cabin.bin): it stands in for the
 // deck's own once it has come (not with ?built). Its numbers: the captain's eye at its seat, the walls further out.
-const SHELL_DECK = { EYE_X: 0.53, HALF: 1.55, ROOF: 0.6, FLOOR: -1.33, charm: [-0.25, 0.545, 0.13] };
+// (`eye`: where the pilots' eyes are, ahead and up from this file's zero, for the A350: from photos with pilots in the
+// seats, and from the view a pilot has to have, 17 degrees down over the glareshield and some 21 up)
+const SHELL_DECK = { EYE_X: 0.53, eye: [0.07, -0.05], HALF: 1.55, ROOF: 0.6, FLOOR: -1.33, charm: [-0.25, 0.545, 0.13] };
 const shellKind = (kind) => kind === 'a350' && !cabin.failed && !/[?&]built\b/.test(location.search);
 function shellLoad() {
   if (!cabin.loading) cabinLoad().then(() => { if (FG.view3d && FG.view3d.map) FG.view3d.map.triggerRepaint(); });
@@ -2251,11 +2253,12 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   // camera: the captain's eye, looking a little down the nose, turned with the head
   const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
   camera.fov = fov; camera.aspect = W / H; camera.updateProjectionMatrix();
-  camera.position.set(-ex, -seat.back, seat.up);
+  const [ey, ez] = D.eye || [0, 0], hy = ey - seat.back, hz = ez + seat.up;
+  camera.position.set(-ex, hy, hz);
   const yaw = (look.yaw || 0) * Math.PI / 180, pitch = (-(lookDown || 0) + (look.pitch || 0)) * Math.PI / 180;
   // (the head's own up: looking up past the vertical never turns the picture over)
   camera.up.set(-Math.sin(yaw) * Math.sin(pitch), -Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch));
-  camera.lookAt(-ex + Math.sin(yaw) * Math.cos(pitch), -seat.back + Math.cos(yaw) * Math.cos(pitch), seat.up + Math.sin(pitch));
+  camera.lookAt(-ex + Math.sin(yaw) * Math.cos(pitch), hy + Math.cos(yaw) * Math.cos(pitch), hz + Math.sin(pitch));
   camera.updateMatrixWorld();
   if (pit.cabin) shadows(renderer, now, d);
   renderer.clearDepth();
@@ -2318,9 +2321,9 @@ function lean(side) {
   if (side == null) { if (leaning != null) { leaning = null; at.rear = false; goTo(VIEWS[at.r][at.c]); } return; }
   if (!pit || !pit.cabin) return;
   leaning = side;
-  const s = side ? 1 : -1, [x, y, z] = TABLET.at, n = new THREE.Vector3(D.EYE_X - x, -y, -z).normalize(), t = Math.tan((camera.fov * Math.PI) / 360);
+  const s = side ? 1 : -1, [x, y, z] = TABLET.at, [ey, ez] = D.eye || [0, 0], n = new THREE.Vector3(D.EYE_X - x, ey - y, ez - z).normalize(), t = Math.tan((camera.fov * Math.PI) / 360);
   const d = Math.min(0.60, Math.max(TABLET.h * 0.56 / t, (TABLET.w * 0.53) / (t * Math.max(0.3, camera.aspect))));
-  seatTo.x = -s * (x + n.x * d); seatTo.back = -(y + n.y * d); seatTo.up = z + n.z * d;
+  seatTo.x = -s * (x + n.x * d); seatTo.back = ey - (y + n.y * d); seatTo.up = z + n.z * d - ez;
   seatTo.yaw = (Math.atan2(-n.x * s, -n.y) * 180) / Math.PI; seatTo.pitch = (Math.asin(-n.z) * 180) / Math.PI + (FG.pilot.LOOK_DOWN || 0); seatTo.t = 1;
   if (FG.view3d && FG.view3d.map) FG.view3d.map.triggerRepaint();
 }

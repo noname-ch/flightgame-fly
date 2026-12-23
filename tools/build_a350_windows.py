@@ -53,8 +53,8 @@ INSET = (0.006, None, 0.036)
 # the free model's parts that stay, by their colours (console, seat, dark seat, metal, frame-coloured bits: below)
 KEEP = {(0x57, 0x5c, 0x64), (0x3d, 0x43, 0x4d), (0x23, 0x26, 0x2b)}
 PILLAR, RUBBER, BROW, CEILING, WALL, FLOOR, REAR, DOOR, WELL = (
-    (74, 81, 91), (28, 30, 33), (58, 61, 66), (150, 156, 162), (118, 128, 141), (45, 48, 54), (136, 143, 151), (92, 98, 106), (30, 32, 36))
-FAIRING, FAIR_IN, JAMB, UNDERSIDE, SEAM = (134, 146, 157), (160, 170, 178), (64, 70, 79), (44, 47, 51), (24, 26, 28)
+    (74, 81, 91), (28, 30, 33), (58, 61, 66), (138, 150, 163), (106, 124, 144), (45, 48, 54), (136, 143, 151), (92, 98, 106), (30, 32, 36))
+FAIRING, FAIR_IN, JAMB, UNDERSIDE, SEAM = (120, 140, 160), (145, 164, 181), (64, 70, 79), (44, 47, 51), (24, 26, 28)
 
 # the skin's columns, top to bottom, where the window facets meet: the centre post, the pillar between the windscreen
 # and the first side window, the post between the side windows, behind the second one
@@ -227,13 +227,19 @@ def plane(pts):
     for i in range(len(pts)): n = add(n, cross(sub(pts[i - 1], mid), sub(pts[i], mid)))
     n = norm(n); return mid, (n if dot(n, mul(mid, -1)) > 0 else mul(n, -1))
 SKIN = [plane(g) for g in (WS, W1, W2)] + [plane([top[3], top[4], low[4], low[3]])]
+# where a pilot's eyes are (right side): from two photos with pilots in the seats, and from what a pilot has to see: 17 degrees
+# down over the glareshield, some 21 up under the brow (FAA AC 25.773-1, straight ahead)
+EYES = (0.53, 0.07, -0.05)
 rows = []
 for i, (l, u) in enumerate(zip(LOWER, UPPER)):
     # (kept clear of the trim: 12 mm inside it at least)
     for _ in range(40):
         if min(dot(sub(l, m), n) for m, n in SKIN) >= (TRIM + 0.012 if i < 16 else 0.012): break
         l = add(l, mul(norm(sub((0, -1.0, 0.15), l)), 0.002))
-    k = min(1, max(0, (i - 7) / 5)); out = norm((0.05 + 0.95 * k, 1 - 0.95 * k, 0.12))   # (straight ahead over the windscreen, sideways over the side windows)
+    # (its underside: straight ahead over the windscreen, sideways over the side windows, rising a little more steeply than
+    # the pilot looks past the edge, so that the edge is all that is in the way)
+    k = min(1, max(0, (i - 7) / 5)); s = sub(l, EYES); rise = math.tan(min(0.7, max(0.12, math.atan2(s[2], math.hypot(s[0], s[1])) + math.radians(5))))
+    out = norm((0.05 + 0.95 * k, 1 - 0.95 * k, 0)); out = norm((out[0], out[1], rise))
     f = sub(u, l); bulge = norm(sub(mul(out, -1), mul(norm(f), dot(mul(out, -1), norm(f)))))
     reach = min(t for t in (dot(sub(m, l), n) / dot(out, n) for m, n in SKIN if dot(out, n) < -0.05) if t > 0) + 0.012
     R, up = 0.014, norm(f)

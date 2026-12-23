@@ -364,7 +364,7 @@ export function plates(nEng) {
 const T_ = 0.0035; // (how thick: the raised face)
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const FACE = { ovh: '#5c6671', fore: '#646d78', aft: '#646d78', stripL: '#646d78', stripR: '#646d78', sideL: '#646d78', sideR: '#646d78', heatL: '#454e58', heatR: '#454e58', gsL: '#535d69', gsR: '#535d69', gsM: '#535d69', low: '#646d78', ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [`du${d}`, '#646d78'])) };
+const FACE = { ovh: '#53616f', fore: '#5a6e84', aft: '#5a6e84', stripL: '#5a6e84', stripR: '#5a6e84', sideL: '#5a6e84', sideR: '#5a6e84', heatL: '#3d4a59', heatR: '#3d4a59', gsL: '#4c5b6c', gsR: '#4c5b6c', gsM: '#4c5b6c', low: '#5a6e84', ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [`du${d}`, '#5a6e84'])) };
 const FONT = 'system-ui, sans-serif', PRESS = 0.0028;
 
 // the A320-family control a `use` names
@@ -644,7 +644,7 @@ function paint(plate, cs, b, g, k, W, H, face) {
       case 'bar': b.fillStyle = c.col; b.beginPath(); b.roundRect(x - 18, y - 4.6, 36, 9.2, 1); b.fill(); say(x, y + 0.3, c.t, 5, '#101316', 800, b); b.strokeStyle = c.col; b.lineWidth = 1.4; b.beginPath(); b.moveTo(x, y + 4); b.lineTo(x, y + 12); b.stroke(); break;
       case 'slot': b.fillStyle = '#0c0d0f'; b.beginPath(); b.roundRect(x - w / 2, y - h / 2, w, h, w / 2); b.fill(); break;
       case 'disc': b.fillStyle = '#2b3036'; b.beginPath(); b.arc(x, y, c.r, 0, 7); b.fill(); b.fillStyle = '#15171a'; for (let i = -4; i <= 4; i++) { const l = Math.sqrt(Math.max(0, (c.r - 3) ** 2 - (i * 3.6) ** 2)); b.fillRect(x - l, y + i * 3.6 - 0.8, 2 * l, 1.6); } break;
-      case 'placard': b.fillStyle = '#59636d'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = 'rgba(20,24,28,.55)'; b.lineWidth = 0.5; b.strokeRect(x - w / 2, y - h / 2, w, h); say(x, y - 24, 'LIMIT SPD', 4.2); say(x, y - 19, '(IAS KT)', 3.4);
+      case 'placard': b.fillStyle = '#506275'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = 'rgba(20,24,28,.55)'; b.lineWidth = 0.5; b.strokeRect(x - w / 2, y - h / 2, w, h); say(x, y - 24, 'LIMIT SPD', 4.2); say(x, y - 19, '(IAS KT)', 3.4);
         [['VLO - VLE', '250'], ['VFE  1', '255'], ['1+F', '220'], ['2', '212'], ['3', '195'], ['FULL', '186']].forEach(([a, v], i) => { say(x - 10, y - 11.5 + i * 7, a, 3.3, '#cfd7de'); say(x + 17, y - 11.5 + i * 7, v, 3.3, '#cfd7de'); }); break;
       case 'light': b.fillStyle = '#d8d3c4'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = '#2b3036'; b.lineWidth = 1.5; b.strokeRect(x - w / 2, y - h / 2, w, h); g.fillStyle = '#5a564a'; g.fillRect(x - w / 2, y - h / 2, w, h); break;
       case 'jack': b.fillStyle = '#9aa1a8'; b.fillRect(x - w / 2, y - h / 2, w, h); b.fillStyle = '#1a1c1f'; b.beginPath(); b.arc(x, y, 9, 0, 7); b.fill(); b.strokeStyle = '#6d747c'; b.lineWidth = 1.4; b.stroke(); if (h < 35) say(x, y + h / 2 + 5, 'HEADSET', 3); break;
@@ -837,7 +837,7 @@ function shape(plate, cs, W, H, k) {
     }
     if (c.k === 'roll') { // (a wheel across the plate, a bit of it over the face)
       const R = c.wide ? 0.0145 : 0.0125, zc = T_ + (c.wide ? 0.0085 : 0.0075) - R, n = 24, half = w / 2;
-      if (c.wide) for (const q of [-1, 1]) across(arch(y - 0.016, y + 0.016, T_, 0.010, 12), x + q * (half + 0.0022) - 0.0018, x + q * (half + 0.0022) + 0.0018, C(0x59626c));
+      if (c.wide) for (const q of [-1, 1]) across(arch(y - 0.016, y + 0.016, T_, 0.010, 12), x + q * (half + 0.0022) - 0.0018, x + q * (half + 0.0022) + 0.0018, C(0x506377));
       part(c, 'roll', [y, zc], () => {
         for (let i = 0; i < n; i++) {
           const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, r = i % 2 ? R : R - 0.0007, q = (a, X) => [X, y + Math.cos(a) * r, zc + Math.sin(a) * r];
@@ -883,7 +883,7 @@ function shape(plate, cs, W, H, k) {
       turned(x, y, T_, [[r + 0.0009, 0], [r + 0.0006, 0.0014]], 22, C(0x2b2f34));
       part(c, 'cap', null, () => { turned(x, y, T_, [[r * 0.86, -0.002], [r * 0.86, 0.0032], [r * 0.7, 0.0044]], 20, dark); block(x, y - r * 0.75, 0.0052, r * 1.7, T_ + 0.0015, T_ + 0.0095, 0.0010, C(0x212429)); });
     }
-    else if (c.k === 'rp') { turned(x, y, T_, [[r + 0.0018, 0], [r + 0.0015, 0.0016], [r + 0.0003, 0.0018]], 24, C(0x8d949c), { top: false }); part(c, 'cap', null, () => turned(x, y, T_, [[r, -0.002], [r, 0.0040], [r - 0.0007, 0.0048]], 24, c.col ? C(c.col) : dark, { pic: true })); }
+    else if (c.k === 'rp') { turned(x, y, T_, [[r + 0.0018, 0], [r + 0.0015, 0.0016], [r + 0.0003, 0.0018]], 24, C(0x7f95ac), { top: false }); part(c, 'cap', null, () => turned(x, y, T_, [[r, -0.002], [r, 0.0040], [r - 0.0007, 0.0048]], 24, c.col ? C(c.col) : dark, { pic: true })); }
     else if (c.k === 'sel' || c.k === 'dim') {
       // a knob: a skirt, over it a fluted body with a white line (dim) or a grip pointing at its position (sel)
       const K = c.black ? black : beige, tall = c.black ? 0.011 : c.tall ? 0.024 : c.big ? 0.014 : c.two ? 0.010 : 0.0135, R = c.small && !c.black ? r * 0.82 : r, n = R > 0.0065 ? 28 : 18, mark = c.black ? C(0xe9edf1) : dark;
@@ -921,7 +921,7 @@ function shape(plate, cs, W, H, k) {
         return;
       }
       // (a nut with six sides on its washer, the bat with a round end)
-      turned(x, y, T_, [[0.0060 * q, 0], [0.0058 * q, 0.0006]], 18, C(0x8b939b)); turned(x, y, T_, [[0.0050 * q, 0.0006], [0.0050 * q, 0.0024], [0.0043 * q, 0.0029]], 6, steel); turned(x, y, T_, [[0.0033 * q, 0.0028], [0.0031 * q, 0.0042]], 14, steel);
+      turned(x, y, T_, [[0.0060 * q, 0], [0.0058 * q, 0.0006]], 18, C(0x7d94aa)); turned(x, y, T_, [[0.0050 * q, 0.0006], [0.0050 * q, 0.0024], [0.0043 * q, 0.0029]], 6, steel); turned(x, y, T_, [[0.0033 * q, 0.0028], [0.0031 * q, 0.0042]], 14, steel);
       if (c.long) { // (the overhead's: a long flat bat, wider towards its end; the landing lights' two under one bar)
         part(c, 'tip', [y, T_ + 0.002], () => { for (const d of c.wide ? [-0.0065, 0.0065] : [0]) { turned(x + d, y, T_, [[0.0019, 0.003], [0.0024, 0.012]], 12, steel); block(x + d, y, 0.0058, 0.0044, T_ + 0.009, T_ + 0.0285, 0.0009, C(0xcdc8b4)); } if (c.wide) block(x, y, 0.0225, 0.0062, T_ + 0.0245, T_ + 0.0310, 0.0012, C(0xcdc8b4)); });
         return;
@@ -934,22 +934,22 @@ function shape(plate, cs, W, H, k) {
     const mm = (v) => v / 1000, black = C(0x16181b);
     const lever = (deep, make) => part(c, 'lever', [y, -deep], make);
     switch (c.what) {
-      case 'fore': body([[0, -13], ...corner(490, 372, 30, 0, Math.PI / 2).map(([a, b]) => [520 - a, b]), ...corner(490, 372, 30, Math.PI / 2, 0), [520, -13]], [0, -0.2148, -0.9766], 0.62, 0.007, C(0x5a636e)); break;
+      case 'fore': body([[0, -13], ...corner(490, 372, 30, 0, Math.PI / 2).map(([a, b]) => [520 - a, b]), ...corner(490, 372, 30, Math.PI / 2, 0), [520, -13]], [0, -0.2148, -0.9766], 0.62, 0.007, C(0x516479)); break;
       case 'aft': {
-        body([[0, -10], ...corner(400, 380, 60, Math.PI / 2, 0).map(([a, b]) => [460 - a, b]).reverse(), ...corner(400, 380, 60, Math.PI / 2, 0), [460, -10]], [0, -0.0767, -0.9971], 0.52, 0.007, C(0x5a636e));
+        body([[0, -10], ...corner(400, 380, 60, Math.PI / 2, 0).map(([a, b]) => [460 - a, b]).reverse(), ...corner(400, 380, 60, Math.PI / 2, 0), [460, -10]], [0, -0.0767, -0.9971], 0.52, 0.007, C(0x516479));
         // (behind the plates: the end, with the handset's bed in it)
         poly([[460, 362], [0, 362], ...corner(400, 380, 60, Math.PI / 2, 0).map(([a, b]) => [460 - a, b]).reverse(), ...corner(400, 380, 60, Math.PI / 2, 0)].reverse().map(([a, b]) => [px(a), py(b), T_]).reverse(), face);
         for (const a of [4.5, 455.5]) block(px(a), py(178), 0.0085, 0.360, 0, T_ - 0.0004, 0.0004, face); // (the edges beside the plates)
         block(px(178), py(393), 0.330, 0.050, T_, T_ + 0.0003, 0, C(0x2b3036));
-        for (const [a, b, q, r] of [[178, 367, 330, 2], [178, 419, 330, 2], [12.5, 393, 2, 54], [344, 393, 2, 54]]) block(px(a), py(b), mm(q), mm(r), T_, T_ + 0.004, 0.0004, C(0x4a525b));
+        for (const [a, b, q, r] of [[178, 367, 330, 2], [178, 419, 330, 2], [12.5, 393, 2, 54], [344, 393, 2, 54]]) block(px(a), py(b), mm(q), mm(r), T_, T_ + 0.004, 0.0004, C(0x435364));
         break;
       }
       case 'rest': { // (a dome, tall and round behind, falling away to the ball in front; its dark hollow back towards the pilot, a small button low at each side)
-        const w2 = w / 2, y0 = y - h / 2, H_ = 0.074, light = C(0x7d8892), at = (t, f, q) => { const s = (1 - 0.10 * t * t) * q, hh = H_ * (1 - 0.74 * t ** 1.05) * Math.sqrt(Math.max(0, 1 - t ** 7)); return [x + w2 * s * pw(Math.cos(f), 0.80), y0 + 0.004 + t * (h - 0.004), T_ + hh * q * pw(Math.sin(f), 0.72)]; };
+        const w2 = w / 2, y0 = y - h / 2, H_ = 0.074, light = C(0x7089a1), at = (t, f, q) => { const s = (1 - 0.10 * t * t) * q, hh = H_ * (1 - 0.74 * t ** 1.05) * Math.sqrt(Math.max(0, 1 - t ** 7)); return [x + w2 * s * pw(Math.cos(f), 0.80), y0 + 0.004 + t * (h - 0.004), T_ + hh * q * pw(Math.sin(f), 0.72)]; };
         skin(18, 40, (a, b) => at(a, b * Math.PI, 1), light);
         const back = (q, dy) => (a, b) => { const p = at(0, (1 - b) * Math.PI, 1 + a * (q - 1)); return [p[0], y0 + 0.004 + dy(a), p[2]]; };
         skin(6, 40, back(0.88, (a) => -0.005 * Math.sin(a * Math.PI / 2)), light);
-        skin(8, 40, (a, b) => { const p = at(0, (1 - b) * Math.PI, 0.88 * (1 - a)); return [p[0], y0 - 0.001 + 0.006 * Math.sin(Math.min(1, a * 2.5) * Math.PI / 2), p[2]]; }, C(0x4a5159));
+        skin(8, 40, (a, b) => { const p = at(0, (1 - b) * Math.PI, 0.88 * (1 - a)); return [p[0], y0 - 0.001 + 0.006 * Math.sin(Math.min(1, a * 2.5) * Math.PI / 2), p[2]]; }, C(0x435262));
         for (const q of [-1, 1]) lump(x + q * w2 * 0.985, y0 + 0.017, T_ + 0.016, 0.0035, 0.0052, 0.0052, 1, C(0x17191c), 16, 8);
         break;
       }
@@ -958,15 +958,15 @@ function shape(plate, cs, W, H, k) {
         part(c, 'cap', null, () => lump(x, y, T_ + 0.0375, 0.0135, 0.0135, 0.0115, 1, C(0x3a4048), 20, 12));
         break;
       case 'quadrant': {
-        const Y = (v) => py(v), side = C(0x7c8791), grey = C(0x67717b), four = c.nEng > 2;
+        const Y = (v) => py(v), side = C(0x7088a0), grey = C(0x5d7287), four = c.nEng > 2;
         // (a round cheek each side, the lit scale on the lower rim inside it, black under the levers, a rib between them)
         for (const q of [-1, 1]) { across(arch(Y(210), Y(4), 0, 0.078, 30), x + q * 0.0555 - 0.0035, x + q * 0.0555 + 0.0035, side); if (!four) across(arch(Y(204), Y(10), 0, 0.064, 30), x + q * 0.0450 - 0.0072, x + q * 0.0450 + 0.0072, grey); }
         across(arch(Y(188), Y(24), 0, 0.048, 24), x - (four ? 0.052 : 0.038), x + (four ? 0.052 : 0.038), C(0x101214)); if (!four) across(arch(Y(196), Y(18), 0, 0.054, 24), x - 0.0065, x + 0.0065, grey);
         // (the wedge behind them, falling to the panel, a dark plate let into it, its low dark wings)
-        across([[Y(246), 0], [Y(196), 0], [Y(196), 0.030], [Y(204), 0.031], [Y(243), 0.006]], x - 0.043, x + 0.043, C(0x6b757f));
-        { const a = [Y(240), 0.0080], b = [Y(207), 0.0293], n = 0.0006; quad([[x - 0.036, a[0], a[1] + n], [x + 0.036, a[0], a[1] + n], [x + 0.036, b[0], b[1] + n], [x - 0.036, b[0], b[1] + n]], null, C(0x4c545d)); }
+        across([[Y(246), 0], [Y(196), 0], [Y(196), 0.030], [Y(204), 0.031], [Y(243), 0.006]], x - 0.043, x + 0.043, C(0x60768c));
+        { const a = [Y(240), 0.0080], b = [Y(207), 0.0293], n = 0.0006; quad([[x - 0.036, a[0], a[1] + n], [x + 0.036, a[0], a[1] + n], [x + 0.036, b[0], b[1] + n], [x - 0.036, b[0], b[1] + n]], null, C(0x445566)); }
         for (const q of [-1, 1]) across([[Y(247), 0], [Y(200), 0], [Y(200), 0.026], [Y(208), 0.026], [Y(240), 0.005]], x + q * 0.054 - 0.0110, x + q * 0.054 + 0.0110, C(0x343a41));
-        for (const q of [-1, 1]) block(x + q * 0.067, Y(107), 0.0135, 0.214, 0, 0.003, 0.0006, C(0x646d78));
+        for (const q of [-1, 1]) block(x + q * 0.067, Y(107), 0.0135, 0.214, 0, 0.003, 0.0006, C(0x5a6e84));
         // (the detents' names on the rims)
         const X0 = four ? 0.0555 : 0.0450, w0 = four ? 0.0034 : 0.0066, rim = four ? arch(Y(210), Y(4), 0, 0.078, 200) : arch(Y(204), Y(10), 0, 0.064, 200), at = (yy) => rim.reduce((m, p) => (Math.abs(p[0] - yy) < Math.abs(m[0] - yy) ? p : m), rim[0]);
         [[30, 0], [48, 1], [68, 2], [148, 4], [176, 5]].forEach(([yy, n]) => { const p = at(Y(yy + 2.6)), t = at(Y(yy - 2.6)); for (const q of [-1, 1]) { const X = x + q * X0, e = 0.0006; decal([[X - w0, p[0], p[1] + e], [X + w0, p[0], p[1] + e], [X + w0, t[0], t[1] + e], [X - w0, t[0], t[1] + e]], 10 + (n % 3) * 24 - 11.5, 20 + Math.floor(n / 3) * 10 - 4.6, 23, 9.2); } });
@@ -980,7 +980,7 @@ function shape(plate, cs, W, H, k) {
           // (a lying cylinder for the hand, a ring at its inner end, a cone at its outer one with the red button; the reverser's grip ahead of it)
           const bar = (cy, cz, prof, col, n = 26) => prof.slice(1).forEach(([q1, r1], k) => { const [q0, r0] = prof[k], pt = (q, R, i) => { const a = (i / n) * 2 * Math.PI; return [x + out * q, cy + Math.cos(a) * R, cz + Math.sin(a) * R]; }; skin(1, n, (a, b) => pt(q0 + (q1 - q0) * a, Math.max(1e-5, r0 + (r1 - r0) * a), b * n * -out), col); });
           const L = 0.020; // (from the lever's middle in to the deck's)
-          bar(y, 0.114, [[-L, 0], [-L, 0.0110], [-L + 0.001, 0.0122], [0.0185, 0.0125], [0.0195, 0.0119]], C(0x1f2225)); bar(y, 0.114, [[-0.0045, 0.0127], [-0.0030, 0.0129], [-0.0015, 0.0127]], C(0x6c747c));
+          bar(y, 0.114, [[-L, 0], [-L, 0.0110], [-L + 0.001, 0.0122], [0.0185, 0.0125], [0.0195, 0.0119]], C(0x1f2225)); bar(y, 0.114, [[-0.0045, 0.0127], [-0.0030, 0.0129], [-0.0015, 0.0127]], C(0x617588));
           bar(y, 0.114, [[0.0195, 0.0119], [0.0290, 0.0068], [0.0300, 0.0052], [0.0300, 0]], C(0x1b1d20)); bar(y, 0.114, [[0.0300, 0.0044], [0.0328, 0.0042], [0.0336, 0.0030], [0.0336, 0]], C(0xc22a1e), 18);
           bar(y + 0.021, 0.106, [[-L + 0.002, 0], [-L + 0.002, 0.0070], [0.0160, 0.0070], [0.0175, 0.0055], [0.0175, 0]], C(0x2a2d31), 18); for (const q of [-0.010, 0.010]) block(x + q, y + 0.012, 0.005, 0.020, 0.098, 0.108, 0.0005, black);
         });
@@ -1031,7 +1031,7 @@ function shape(plate, cs, W, H, k) {
         across(arch(y - 0.0405, y + 0.0405, T_, 0.0115, 22), x - 0.0085, x + 0.0085, C(0x0d0e10));
         break;
       }
-      case 'stub': turned(x, y, T_, [[0.0082, 0], [0.0080, 0.0016], [0.0068, 0.0024]], 20, C(0x4d5661)); break; // (a place with no breaker in it)
+      case 'stub': turned(x, y, T_, [[0.0082, 0], [0.0080, 0.0016], [0.0068, 0.0024]], 20, C(0x45576b)); break; // (a place with no breaker in it)
       case 'hoop': for (const q of [-1, 1]) block(x, y + q * 0.0095, 0.0055, 0.004, T_, T_ + 0.014, 0.0004, C(0x9aa4ad)); block(x, y, 0.0055, 0.023, T_ + 0.0125, T_ + 0.0165, 0.0008, C(0x9aa4ad)); break;
       case 'handset':
         block(x, y, w * 0.94, h + 0.004, T_, T_ + 0.007, 0.002, C(0x23262a));

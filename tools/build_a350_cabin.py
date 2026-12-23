@@ -47,7 +47,7 @@ MATS = [
     dict(name='rib', rough=0.6, metal=0.35, tex=-1, nor=6),
 ]
 hexc = lambda c: A([(c >> 16) & 255, (c >> 8) & 255, c & 255], float) / 255
-SHELL_GREY, CONSOLE, PANEL, DARK, INK, STEEL = hexc(0x8a97a2), hexc(0x5f6a76), hexc(0x646d78), hexc(0x22252a), hexc(0x15171a), hexc(0xb4bac0)
+SHELL_GREY, CONSOLE, PANEL, DARK, INK, STEEL = hexc(0x7a92aa), hexc(0x54687e), hexc(0x5a6e84), hexc(0x22252a), hexc(0x15171a), hexc(0xb4bac0)
 
 # ---------------------------------------------------------------- shapes
 parts = {}   # name -> dict(mirror, piv, tris: [(P 3x3, N 3x3, UV 3x2, colour 3, material, finest edge)])
@@ -417,14 +417,15 @@ def shell():
     for i in range(len(SP)):
         if hexes[i] in free or hi[i, 0] <= 0 or hi[i, 1] < -1.76: continue
         floor = hexes[i] == (45, 48, 54)
-        groups.setdefault((CARPET if floor else BLACK if hexes[i] == (28, 30, 33) else PLASTIC, (1, 1, 1) if floor else tuple(SC[i])), []).append(i)
+        groups.setdefault((CARPET if floor else PLASTIC, (1, 1, 1) if floor else tuple(SC[i])), []).append(i)
     for (mat, col), ids in groups.items():
         P, N = clip_half(SP[ids], SN[ids])
         g = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); back = (g * N.sum(1)).sum(1) < 0
         P[back] = P[back][:, ::-1]; N[back] = N[back][:, ::-1]
         N = N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
-        emit(P, N, boxuv(P, N, 0.5 if mat == CARPET else 0.12), col, mat, 0.010)
-        if mat == PLASTIC: emit(P - N * 0.004, N, boxuv(P, N, 0.12), tuple(A(col) * 0.7), mat, 9)   # (once more, just behind: no daylight through the seams)
+        seal = tuple(np.rint(A(col) * 255).astype(int)) == (28, 30, 33)   # (the rubber round the panes is smooth: one spot of the grain's picture)
+        emit(P, N, boxuv(P, N, 0.5 if mat == CARPET else 0.12) * (0 if seal else 1), col, mat, 0.010)
+        if mat == PLASTIC and tuple(np.rint(A(col) * 255).astype(int)) not in ((58, 61, 66), (44, 47, 51)): emit(P - N * 0.004, N, boxuv(P, N, 0.12), tuple(A(col) * 0.7), mat, 9)   # (once more, just behind: no daylight through the seams; the brow has the trim behind it)
 
 
 # ---------------------------------------------------------------- the bare dashboard (src/cockpit3d.js A350's numbers)
@@ -485,7 +486,7 @@ def dashboard():
 
 # ---------------------------------------------------------------- a seat (outboard is +x)
 def seat():
-    part('static'); o = A([EYE, 0, 0]); BASE = A([EYE, -0.125, -0.70]); LEAN = 15.0
+    part('static'); SY = 0.05; o = A([EYE, SY, 0]); BASE = A([EYE, SY - 0.125, -0.70]); LEAN = 15.0
     Rb = rot('x', LEAN)  # (the back: across, away from its front (aft), up along it)
     back = lambda p: BASE + A(p, float) @ Rb.T
     # -- the cushion: high at the sides and the front, a dip where one sits
@@ -514,7 +515,7 @@ def seat():
         rbox(o + [s * 0.155, 0.03, -1.288], (0.075, 0.44, 0.036), 0.010, DARK, BLACK)
     # (the bars under its front edge: ahead and back, up and down)
     for s, r, dz in ((0.12, 0.007, 0), (-0.12, 0.007, 0)):
-        tube(bez([(EYE + s - 0.07, 0.28, -0.872), (EYE + s - 0.07, 0.335, -0.875), (EYE + s, 0.348, -0.876), (EYE + s + 0.07, 0.335, -0.875), (EYE + s + 0.07, 0.28, -0.872)], 6), r, STEEL * 0.8, METAL)
+        tube(bez([(EYE + s - 0.07, SY + 0.28, -0.872), (EYE + s - 0.07, SY + 0.335, -0.875), (EYE + s, SY + 0.348, -0.876), (EYE + s + 0.07, SY + 0.335, -0.875), (EYE + s + 0.07, SY + 0.28, -0.872)], 6), r, STEEL * 0.8, METAL)
     for s in (-1, 1):  # (the side covers with their wheels)
         rbox(o + [s * 0.238, -0.045, -0.80], (0.034, 0.30, 0.155), 0.014, SHELL_GREY * 0.72, PLASTIC)
         R = basis((s, 0, 0), (0, 0, 1))
@@ -735,7 +736,7 @@ def consoles():
     """the side consoles, after "F-WWYB cockpit view" and "full flight simulator cockpit VHHH": a light front under the outer screen
     with the loudspeaker and the heating panel, going on aft along the wall as a band over a dark arm rest; the dark top
     with the side-stick and the tiller; a tray behind it with a bin, a groove for pens and a cup holder"""
-    part('static'); LIGHT, DEEP, PAD = SHELL_GREY * 0.98, hexc(0x474d55), hexc(0x33383e)
+    part('static'); LIGHT, DEEP, PAD = SHELL_GREY * 0.98, hexc(0x404b58), hexc(0x2f3740)
     F = FACE; dn = F['down'] / np.linalg.norm(F['down'])
     wall = lambda y, z: hit((0.95 if y > 0.2 else 1.15, y, z), (1, 0, 0))
     # -- the front and the band: each place along it, its upper and lower edge
@@ -821,7 +822,7 @@ def posts():
     # (a round cover in the ceiling with a dark ball lamp in it)
     e = A([0.45, -0.55, 0.0]); m, n = hit(e, A([0.835, -0.235, 0.317]) - e); Q = basis(n, (0, 1, 0)); c = sec(0.225, 0.225, 2, 56)
     rows = [np.stack([hit(m + n * 0.10 + Q[:, 0] * a_ * k + Q[:, 1] * b_ * k, -n)[0] + n * z for a_, b_ in c]) for k, z in ((1.0, 0.0002), (0.985, 0.0030), (0.955, 0.0032), (0.945, 0.0002))]
-    grid(np.stack(rows), hexc(0x8d949b), PLASTIC, closed=(False, True), flip=True)
+    grid(np.stack(rows), hexc(0x828f9c), PLASTIC, closed=(False, True), flip=True)
     disc(m - n * 0.002, 0.036, 0.0065, hexc(0x2a2d31), BLACK, R=Q, m=32); loft([(0, 0, z, 2 * math.sqrt(0.030 ** 2 - z * z), 2 * math.sqrt(0.030 ** 2 - z * z), 2) for z in np.linspace(0, 0.028, 8)], hexc(0x17191c), BLACK, R=Q, at=m + n * 0.002, m=28)
 
 
@@ -830,7 +831,7 @@ TAB = dict(c=(1.120, 0.045, -0.575), w=0.268, h=0.192)
 
 
 def tablet():
-    part('static'); c, w, h = A(TAB['c']), TAB['w'], TAB['h']; n = A([EYE, 0, 0]) - c; n /= np.linalg.norm(n); B = basis(n)
+    part('static'); c, w, h = A(TAB['c']), TAB['w'], TAB['h']; n = A([EYE, 0.07, -0.05]) - c; n /= np.linalg.norm(n); B = basis(n)
     q = lambda x, y, z=0.0: c + B @ A([x, y, z], float)
     rbox(c, (w, h, 0.0085), 0.004, hexc(0x8f959c), METAL, R=B, arc=3)
     rbox(c + n * 0.0022, (w - 0.003, h - 0.003, 0.0060), 0.0025, hexc(0x08090b), BLACK, R=B, arc=2)
